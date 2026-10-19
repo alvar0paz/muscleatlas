@@ -1,4 +1,4 @@
-import * as T from './vendor/three.module.js';
+import * as T from './vendor/three.module.min.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 function stand(){const p={hip:V(0,1.78,0),shoulder:V(0,2.97,0),head:V(0,3.38,0)};for(const s of [-1,1])p[s]={hip:V(s*.18,1.78,0),shoulder:V(s*.45,2.93,0),elbow:V(s*.62,2.35,0),wrist:V(s*.71,1.84,.025),hand:V(s*.74,1.64,.035),knee:V(s*.19,.91,.025),ankle:V(s*.21,.14,0)};return p;}
 function rawPose(type='stand',t=0){const p=stand(),u=(1-Math.cos(t*Math.PI*2))/2,side=Math.floor(t)%2?1:-1;

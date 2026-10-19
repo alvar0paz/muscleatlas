@@ -1,13 +1,15 @@
 import fs from 'node:fs';
-import {GLTFLoader} from '../dist/vendor/GLTFLoader.js';
 import assert from 'node:assert/strict';
-import * as THREE from '../dist/vendor/three.module.js';
+import * as THREE from '../dist/vendor/three.module.min.js';
 import {createBody,pose,cycle,lengths} from '../dist/model.js';
+import {bodyLoader} from '../dist/anatomy.js';
 import {muscles,exercises,coaching} from '../dist/data.js';
-const bytes=fs.readFileSync(new URL('../dist/assets/ecorche.glb',import.meta.url));
-const source=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+const bytes=fs.readFileSync(new URL('../dist/assets/body.glb',import.meta.url));
+assert.ok(bytes.byteLength<3*1048576,'Baked body should stay small enough to load quickly');
+const source=await bodyLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
 const scene=new THREE.Scene(),body=await createBody(scene,source),ids=new Set(muscles.map(m=>m.id));
-assert.equal(body.structureCount,634);
+assert.equal(body.structureCount,374,'634 source structures less the 260 covered by the head, hand and foot shells');
+const triangles=body.occluders.reduce((n,m)=>n+m.geometry.index.count/3,0);assert.ok(triangles<200000,`Render budget exceeded: ${triangles} triangles`);
 assert.ok(body.occluders.length<25,'Merge groups to keep draw calls low');
 for(const m of body.occluders){const p=m.geometry.getAttribute('position'),w=m.geometry.getAttribute('skinWeight');assert.ok(p.count>0);for(let i=0;i<w.count;i++)assert.ok(Math.abs(w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i)-1)<1e-5);}
 assert.equal(ids.size,16);
@@ -28,7 +30,7 @@ for(const motion of ['squat','bridge','fullpushup','crunch','split']){
 }
 const plank=pose('plank',.5);for(const s of [-1,1])assert.ok(Math.abs(plank[s].elbow.y-.12)<.02,'Plank elbow should stay on the floor');
 const bridge=pose('bridge',.5);assert.ok(bridge.shoulder.y<.26,'Bridge shoulder lifts off floor');
-body.highlight('chest',['triceps']);assert.notEqual(body.meshes.find(m=>m.userData.muscle==='chest').material.color.getHex(),body.meshes.find(m=>m.userData.muscle==='triceps').material.color.getHex());
+body.highlight('chest',['triceps']);const tint=id=>body.meshes.find(m=>m.userData.muscle===id).material.userData.uniforms.uBase.value.getHex();assert.notEqual(tint('chest'),tint('triceps'));assert.notEqual(tint('triceps'),tint('abs'));
 console.log(`PASS: ${ids.size} selectable groups, ${Object.keys(exercises).length} exercises, ${poses} valid poses, fixed bone lengths, planted contacts, four-phase coaching, and distinct highlights.`);
 const side=pose('sideplank',.5);
 assert.ok(Math.abs(side[-1].knee.y-.12)<.005,'Side-plank support knee must be grounded');
@@ -43,8 +45,8 @@ assert.equal(pose('twist',.5).chestTwist,-pose('twist',1.5).chestTwist);
 body.update(pose());scene.updateMatrixWorld(true);
 const bounds=new THREE.Box3().setFromObject(body.root);assert.ok(bounds.max.y>3&&bounds.max.y<4,'Anatomical mesh should have human-scale bounds');
 const ray=new THREE.Raycaster(new THREE.Vector3(.15,2.60,5),new THREE.Vector3(0,0,-1));
-const hits=ray.intersectObjects(body.occluders,false);assert.equal(hits[0]?.object.userData.muscle,'chest','Imported pectoral must be tappable');
-console.log('PASS: 634 source structures, normalized skin weights, requested exercise motion, and actual mesh picking.');
+assert.equal(body.pick(ray),'chest','Imported pectoral must be tappable');
+console.log('PASS: baked anatomy under budget, normalized skin weights, requested exercise motion, and actual mesh picking.');
 const absRay=new THREE.Raycaster(new THREE.Vector3(.075,2.25,5),new THREE.Vector3(0,0,-1));
-assert.equal(absRay.intersectObjects(body.occluders,false)[0]?.object.userData.muscle,'abs','Abdominal cutaway must expose selectable rectus');
+assert.equal(body.pick(absRay),'abs','Abdominal cutaway must expose selectable rectus');
 for(const t of [.15,.3,.5,.8,.99])assert.ok(Math.abs(pose('lunge',t)[-1].ankle.z)<1e-6,'Forward lunge rear foot must stay in place');

@@ -1,4 +1,4 @@
-import * as THREE from './vendor/three.module.js';
+import * as THREE from './vendor/three.module.min.js';
 import {createBody,pose,cycle,jointAngle} from './model.js';
 import {muscles,exercises,coaching} from './data.js';
 const $=id=>document.getElementById(id);
@@ -23,10 +23,12 @@ try{
  const ring=new THREE.Mesh(new THREE.RingGeometry(.75,.757,96),new THREE.MeshBasicMaterial({color:0xa9b099,transparent:true,opacity:.35,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.017;scene.add(ring);const outer=new THREE.Mesh(new THREE.RingGeometry(1.1,1.104,96),new THREE.MeshBasicMaterial({color:0xb3baa4,transparent:true,opacity:.22,side:THREE.DoubleSide}));outer.rotation.x=-Math.PI/2;outer.position.y=.018;scene.add(outer);
  body=await createBody(scene);$('loading').hidden=true;$('demoBtn').disabled=false;body.update(pose());body.highlight(selected.id,exercises[selected.exercise].works.filter(x=>x!==selected.id));
  const resize=()=>{const w=viewport.clientWidth,h=viewport.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};new ResizeObserver(resize).observe(viewport);resize();
- let down=null,dragging=false,lastX=0,lastY=0;
+ let down=null,dragging=false,lastX=0,lastY=0,hover=null;
+ // Hover picking runs at most once per frame, against the body's low-poly picking proxies.
+ function pickHover(){if(!hover||isDemo||down)return;const r=viewport.getBoundingClientRect();pointer.set((hover.x-r.left)/r.width*2-1,-(hover.y-r.top)/r.height*2+1);hover=null;raycaster.setFromCamera(pointer,camera);viewport.style.cursor=body.pick(raycaster)?'pointer':'grab';}
  viewport.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};lastX=e.clientX;lastY=e.clientY;dragging=false;viewport.setPointerCapture(e.pointerId);});
- viewport.addEventListener('pointermove',e=>{if(down){if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)dragging=true;if(dragging){desiredAngle-=(e.clientX-lastX)*.009;elevation=Math.max(-.45,Math.min(.7,elevation+(e.clientY-lastY)*.003));viewButtons();}lastX=e.clientX;lastY=e.clientY;}else if(!isDemo){const r=viewport.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);viewport.style.cursor=raycaster.intersectObjects(body.occluders,false).some((h,i)=>i===0&&h.object.userData.muscle)?'pointer':'grab';}});
- viewport.addEventListener('pointerup',e=>{if(down&&!dragging&&!isDemo){const r=viewport.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(body.occluders,false);if(hits.length&&hits[0].object.userData.muscle)select(hits[0].object.userData.muscle);}down=null;dragging=false;viewport.style.cursor='grab';});viewport.addEventListener('pointercancel',()=>{down=null;dragging=false;});
+ viewport.addEventListener('pointermove',e=>{if(down){if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)dragging=true;if(dragging){desiredAngle-=(e.clientX-lastX)*.009;elevation=Math.max(-.45,Math.min(.7,elevation+(e.clientY-lastY)*.003));viewButtons();}lastX=e.clientX;lastY=e.clientY;}else if(!isDemo)hover={x:e.clientX,y:e.clientY};});
+ viewport.addEventListener('pointerup',e=>{if(down&&!dragging&&!isDemo){const r=viewport.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);const id=body.pick(raycaster);if(id)select(id);}down=null;dragging=false;viewport.style.cursor='grab';});viewport.addEventListener('pointercancel',()=>{down=null;dragging=false;});
  viewport.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();zoom=Math.max(.7,Math.min(1.4,zoom+e.deltaY*.002));}},{passive:false});
  guideGroup=new THREE.Group();scene.add(guideGroup);guideGroup.visible=false;
  const gm=new THREE.LineDashedMaterial({color:0x385d3b,dashSize:.05,gapSize:.035,depthTest:false,transparent:true,opacity:.75});
@@ -53,7 +55,7 @@ try{
    const alternating=['deadbug','birddog','reverse','lateral','curl','wrist','lunge','twist'].includes(ex.motion);$('sideCue').textContent=alternating?`Repetition ${Math.floor(progress)+1} · alternating sides`:(detail?'Detail view · demonstration timing':'Study the movement · demonstration timing');
    document.querySelectorAll('#steps li').forEach((li,i)=>li.classList.toggle('current',i===(state.phase===0?0:state.phase===3?2:1)));
   }
-  renderer.render(scene,camera);
+  pickHover();renderer.render(scene,camera);
  }
  camera.position.set(0,3.3,8);requestAnimationFrame(frame);
 }catch(error){console.error(error);$('loading').hidden=false;$('loading').textContent='The anatomical model could not load. Reload to retry, or check WebGL support. The muscle list and exercise instructions are still available.';$('demoBtn').disabled=true;$('demoBtn').textContent='3D preview unavailable';$('floatingLabel').style.display='none';}

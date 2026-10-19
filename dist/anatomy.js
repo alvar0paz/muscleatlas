@@ -1,11 +1,11 @@
-import * as T from './vendor/three.module.js';
+import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
+import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Z=V(0,0,1);
-const clamp=T.MathUtils.clamp,smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
+const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
 // Écorché / BodyParts3D / Z-Anatomy, CC BY-SA 4.0. See assets/ATTRIBUTION.md.
-// The original mesh is retained. This runtime adaptation adds skinning weights,
-// normalized scale and exercise-group metadata. It is also CC BY-SA 4.0.
+// assets/body.glb is baked from assets/ecorche.glb by tools/build-body.mjs: simplified meshes,
+// skinning weights, exercise groups and a clay tissue palette. It is also CC BY-SA 4.0.
 export function muscleGroup(name,center){
  const n=name.toLowerCase();
  if(/pectoralis/.test(n))return 'chest';
@@ -26,78 +26,74 @@ export function muscleGroup(name,center){
  if(/carpi|digitorum|pollicis|pronator|supinator|brachioradialis|palmaris/.test(n)&&center.y>1.35)return 'forearms';
  return null;
 }
+// Rig segment each structure follows, from its name and bounding-box centre (baked by the build tool).
+export function bodyPart(name,center){
+ const n=name.toLowerCase();
+ if(/gluteus maximus|gluteus medius/.test(n))return 'thigh';
+ if(/humerus|brachii|brachialis|coracobrachialis|deltoid/.test(n))return 'arm';
+ if(/radius|ulna|carpi|pronator|supinator|brachioradialis|palmaris/.test(n)&&center.y>1.4)return 'fore';
+ if(center.y<.16)return 'foot';
+ if(center.y<.92&&!/femur/.test(n))return 'shin';
+ if(/femur|vastus|rectus femoris|biceps femoris|semitendinosus|semimembranosus|sartorius|gracilis|adductor|pectineus|iliotibial/.test(n)&&center.y<2.1&&Math.abs(center.x)<.38)return 'thigh';
+ if(center.y<1.82&&Math.abs(center.x)>.44)return 'hand';
+ if(center.y<2.24&&center.y>1.4&&Math.abs(center.x)>.35)return 'fore';
+ if(center.y>2.98)return 'head';
+ return 'torso';
+}
+// Bone order is shared with the baked skinIndex attribute; append new bones at the end.
+export function rigBones(){
+ const list=[['pelvis',V(0,1.78,0),V(0,2.80,0)],['spine',V(0,1.78,0),V(0,2.80,0)],['chest',V(0,1.78,0),V(0,2.80,0)],['head',V(0,2.80,0),V(0,3.17,0)]];
+ for(const s of [-1,1]){
+  const a={hip:V(s*.205,1.78,0),knee:V(s*.16,.91,0),ankle:V(s*.14,.14,0),shoulder:V(s*.32,2.80,0),elbow:V(s*.44,2.23,0),wrist:V(s*.50,1.78,.05)};
+  list.push(['arm'+s,a.elbow,a.shoulder],['fore'+s,a.wrist,a.elbow],['hand'+s,a.wrist,V(s*.53,1.59,.062)],['thigh'+s,a.knee,a.hip],['shin'+s,a.ankle,a.knee],['foot'+s,a.ankle,a.ankle.clone().add(V(0,1,0))]);
+ }
+ return list.map(([name,a,b])=>({name,a,b,length:a.distanceTo(b)}));
+}
+export function skinWeights(part,s,y){
+ const ws=[],put=(k,w)=>{if(w>0)ws.push([k,w]);};
+ if(part==='torso'){const upper=smooth(2.10,2.67,y),lower=1-smooth(1.76,2.23,y);put('pelvis',lower);put('chest',upper);put('spine',Math.max(0,1-lower-upper));}
+ else if(part==='head')put('head',1);
+ else if(part==='arm'){const shoulder=smooth(2.66,2.88,y)*.65,elbow=(1-smooth(2.16,2.32,y))*.5;put('chest',shoulder);put('fore'+s,elbow);put('arm'+s,1-shoulder-elbow);}
+ else if(part==='fore'){const elbow=smooth(2.17,2.32,y)*.65,wrist=(1-smooth(1.72,1.87,y))*.5;put('arm'+s,elbow);put('hand'+s,wrist);put('fore'+s,1-elbow-wrist);}
+ else if(part==='hand')put('hand'+s,1);
+ else if(part==='thigh'){const hip=smooth(1.68,1.97,y),knee=(1-smooth(.85,1.02,y))*.5;put('pelvis',hip);put('shin'+s,knee);put('thigh'+s,1-hip-knee);}
+ else if(part==='shin'){const knee=smooth(.85,1.01,y)*.5,ankle=1-smooth(.13,.28,y);put('thigh'+s,knee);put('foot'+s,ankle);put('shin'+s,1-knee-ankle);}
+ else put('foot'+s,1);
+ const total=ws.reduce((a,b)=>a+b[1],0);return ws.map(([k,w])=>[k,w/total]);
+}
+// Clay palette. Vertex colour R is baked ambient occlusion, G blends from muscle belly (0) to tendon or bone (1).
+export const palette={muscle:[0xc27b66,0xe8d9c4],bone:[0xe8dfd0,0xe8dfd0],selected:[0xf08542,0xf7c6a0],support:[0x9fb383,0xdbe2cb]};
+function clay([base,pale]){
+ const uniforms={uBase:{value:new T.Color(base)},uPale:{value:new T.Color(pale)}};
+ const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:0,side:T.DoubleSide});
+ m.userData.uniforms=uniforms;
+ m.onBeforeCompile=shader=>{Object.assign(shader.uniforms,uniforms);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uBase;\nuniform vec3 uPale;').replace('#include <color_fragment>','diffuseColor.rgb*=mix(uBase,uPale,vColor.g)*vColor.r;');};
+ return m;
+}
 function frame(a,b,front=Z){
  const y=b.clone().sub(a).normalize();let x=y.clone().cross(front).normalize();
  if(x.lengthSq()<.01)x=V(1,0,0).addScaledVector(y,-y.x).normalize();
  return new T.Matrix4().makeBasis(x,y,x.clone().cross(y).normalize()).setPosition(a);
 }
+export function bodyLoader(){return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);}
 export async function createBody(scene,source=null){
- const asset=source||await new GLTFLoader().loadAsync(new URL('./assets/ecorche.glb',import.meta.url).href);
+ const asset=source||await bodyLoader().loadAsync(new URL('./assets/body.glb',import.meta.url).href);
  asset.scene.updateMatrixWorld(true);
- const root=new T.Group();scene.add(root);const bones=[],specs=[],index={},meshes=[],occluders=[],buckets=new Map();
- function bone(name,a,b){index[name]=bones.length;const o=new T.Bone();o.name=name;o.matrixAutoUpdate=false;o.matrix.copy(frame(a,b));root.add(o);bones.push(o);specs.push({name,a,b,length:a.distanceTo(b)});}
- bone('pelvis',V(0,1.78,0),V(0,2.80,0));
- bone('spine',V(0,1.78,0),V(0,2.80,0));
- bone('chest',V(0,1.78,0),V(0,2.80,0));
- bone('head',V(0,2.80,0),V(0,3.17,0));
- const rest={};
- for(const s of [-1,1]){
-  const a=rest[s]={hip:V(s*.205,1.78,0),knee:V(s*.16,.91,0),ankle:V(s*.14,.14,0),shoulder:V(s*.32,2.80,0),elbow:V(s*.44,2.23,0),wrist:V(s*.50,1.78,.05)};
-  bone('arm'+s,a.elbow,a.shoulder);bone('fore'+s,a.wrist,a.elbow);bone('hand'+s,a.wrist,V(s*.53,1.59,.062));
-  bone('thigh'+s,a.knee,a.hip);bone('shin'+s,a.ankle,a.knee);bone('foot'+s,a.ankle,a.ankle.clone().add(V(0,1,0)));
- }
- root.updateMatrixWorld(true);const skeleton=new T.Skeleton(bones);skeleton.calculateInverses();
- asset.scene.traverse(o=>{
-  if(!o.isMesh)return;
-  const geo=o.geometry.clone();for(const key of ['position','normal']){const a=geo.getAttribute(key),values=[];for(let i=0;i<a.count;i++)values.push(a.getX(i),a.getY(i),a.getZ(i));geo.setAttribute(key,new T.Float32BufferAttribute(values,3));}geo.applyMatrix4(o.matrixWorld);geo.scale(2,2,2);geo.computeBoundingBox();const center=geo.boundingBox.getCenter(V()),name=o.userData.name||o.name,n=name.toLowerCase(),muscle=o.userData.layer!=='skeleton',id=muscle?muscleGroup(name,center):null,s=o.userData.side==='right'?-1:1;
-  let part='torso';
-  if(/humerus|brachii|brachialis|coracobrachialis|deltoid/.test(n))part='arm';
-  else if(/radius|ulna|carpi|pronator|supinator|brachioradialis|palmaris/.test(n)&&center.y>1.4)part='fore';
-  else if(center.y<.16)part='foot';
-  else if(center.y<.92&&!/femur/.test(n))part='shin';
-  else if(/femur|vastus|rectus femoris|biceps femoris|semitendinosus|semimembranosus|sartorius|gracilis|adductor|pectineus|iliotibial/.test(n)&&center.y<2.1&&Math.abs(center.x)<.38)part='thigh';
-  else if(center.y<1.82&&Math.abs(center.x)>.44)part='hand';
-  else if(center.y<2.24&&center.y>1.4&&Math.abs(center.x)>.35)part='fore';
-  else if(center.y>2.98)part='head';
-  // Open the anterior aponeurotic covering to expose the rectus abdominis.
-  // This anatomical cutaway keeps the actual underlying muscle selectable.
-  if(/external oblique|internal oblique|transversus abdominis/.test(n)){
-   const pa=geo.getAttribute('position'),ix=geo.getIndex(),keep=[];
-   for(let j=0;j<ix.count;j+=3){const tri=[ix.getX(j),ix.getX(j+1),ix.getX(j+2)],x=tri.reduce((v,i)=>v+Math.abs(pa.getX(i)),0)/3,z=tri.reduce((v,i)=>v+pa.getZ(i),0)/3;if(!(x<.15&&z>.12))keep.push(...tri);}
-   geo.setIndex(keep);
-  }
-  if(/gluteus maximus|gluteus medius/.test(n))part='thigh';
-  const pos=geo.getAttribute('position'),normal=geo.getAttribute('normal'),col=geo.getAttribute('color'),positions=[],normals=[],colors=[],indices=[],weights=[];
-  for(let i=0;i<pos.count;i++){
-   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);positions.push(x,y,z);normals.push(normal.getX(i),normal.getY(i),normal.getZ(i));colors.push(col.getX(i),col.getY(i),col.getZ(i));
-   let ws=[];const put=(k,w)=>{if(w>0)ws.push([index[k],w]);};
-   if(part==='torso'){
-    const upper=smooth(2.10,2.67,y),lower=1-smooth(1.76,2.23,y);put('pelvis',lower);put('chest',upper);put('spine',Math.max(0,1-lower-upper));
-   }else if(part==='head'){put('head',1);}
-   else if(part==='arm'){
-    const shoulder=smooth(2.66,2.88,y)*.65,elbow=(1-smooth(2.16,2.32,y))*.5;put('chest',shoulder);put('fore'+s,elbow);put('arm'+s,1-shoulder-elbow);
-   }else if(part==='fore'){
-    const elbow=smooth(2.17,2.32,y)*.65,wrist=(1-smooth(1.72,1.87,y))*.5;put('arm'+s,elbow);put('hand'+s,wrist);put('fore'+s,1-elbow-wrist);
-   }else if(part==='hand'){put('hand'+s,1);}
-   else if(part==='thigh'){
-    const hip=smooth(1.68,1.97,y),knee=(1-smooth(.85,1.02,y))*.5;put('pelvis',hip);put('shin'+s,knee);put('thigh'+s,1-hip-knee);
-   }else if(part==='shin'){
-    const knee=smooth(.85,1.01,y)*.5,ankle=(1-smooth(.13,.28,y));put('thigh'+s,knee);put('foot'+s,ankle);put('shin'+s,1-knee-ankle);
-   }else put('foot'+s,1);
-   const total=ws.reduce((a,b)=>a+b[1],0);while(ws.length<4)ws.push([0,0]);indices.push(...ws.map(w=>w[0]));weights.push(...ws.map(w=>w[1]/total));
-  }
-  // Use float attributes after flattening the quantized source transforms.
-  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
-  for(const key of Object.keys(geo.attributes))if(!['position','normal','color','skinIndex','skinWeight'].includes(key))geo.deleteAttribute(key);
-  const key=id||(muscle?'other-muscle':'skeleton');if(!buckets.has(key))buckets.set(key,{geos:[],names:[]});buckets.get(key).geos.push(geo);buckets.get(key).names.push(name);
- });
- for(const [id,{geos,names}] of buckets){
-  const mat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.72,side:T.DoubleSide});
-  const m=new T.SkinnedMesh(mergeGeometries(geos),mat);m.name=id;m.userData={muscle:['skeleton','other-muscle'].includes(id)?null:id,structures:names};m.bind(skeleton,new T.Matrix4());m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;root.add(m);occluders.push(m);if(m.userData.muscle)meshes.push(m);for(const g of geos)g.dispose();
+ const root=new T.Group();scene.add(root);const bones=[],specs=rigBones(),index={},meshes=[],occluders=[],proxies=[],pickers=[];
+ for(const sp of specs){index[sp.name]=bones.length;const o=new T.Bone();o.name=sp.name;o.matrixAutoUpdate=false;o.matrix.copy(frame(sp.a,sp.b));root.add(o);bones.push(o);}
+ root.updateMatrixWorld(true);const skeleton=new T.Skeleton(bones);skeleton.calculateInverses();const posed=new Float32Array(bones.length*16);
+ const sources=[];asset.scene.traverse(o=>{if(o.isMesh)sources.push(o);});
+ for(const o of sources){
+  const {group:id,pick}=o.userData,muscle=['skeleton','other-muscle'].includes(id)?null:id;
+  const m=new T.SkinnedMesh(o.geometry,pick?new T.MeshBasicMaterial():clay(muscle||id==='other-muscle'?palette.muscle:palette.bone));
+  // Baked positions are quantized; the node matrix restores metres, so bind with it.
+  m.name=id;m.matrixAutoUpdate=false;m.matrix.copy(o.matrixWorld);m.userData={muscle,structures:o.userData.structures||[]};
+  root.add(m);m.updateMatrixWorld(true);m.bind(skeleton,m.matrixWorld.clone());m.frustumCulled=false;
+  if(pick){m.visible=false;proxies.push(m);continue;}
+  m.castShadow=true;m.receiveShadow=true;occluders.push(m);if(muscle)meshes.push(m);
  }
  function update(p){
   const up=p.shoulder.clone().sub(p.hip).normalize(),right=p[1].hip.clone().sub(p[-1].hip).normalize(),front=right.clone().cross(up).normalize();
- 
   const qBend=new T.Quaternion().setFromAxisAngle(right,p.spineBend||0),qTwist=new T.Quaternion().setFromAxisAngle(up,p.chestTwist||0);
   function set(name,a,b,f=front){const i=index[name];bones[i].matrix.copy(frame(a,b,f));bones[i].matrix.scale(V(1,a.distanceTo(b)/specs[i].length,1));}
   set('pelvis',p.hip,p.shoulder);set('spine',p.hip,p.shoulder);
@@ -110,9 +106,19 @@ export async function createBody(scene,source=null){
    const foot=bones[index['foot'+s]],rot=new T.Euler(...(p.footAngles?.[s]||[p.footTilt||0,0,0]));foot.matrix.makeRotationFromEuler(rot).setPosition(a.ankle);
   }
   root.updateMatrixWorld(true);skeleton.update();
-  // A single broad bound per merged group avoids expensive per-frame CPU skinning.
-  for(const m of occluders){m.boundingSphere=new T.Sphere(V(0,1.4,0),5);m.boundingBox=null;}
+  // Re-skin the picking proxies only when the pose changes; the explorer pose is static.
+  const now=skeleton.boneMatrices;if(now.some((v,i)=>Math.abs(v-posed[i])>1e-6)){posed.set(now);pickers.length=0;}
  }
- function highlight(id,support=[]){for(const m of meshes){const selected=m.userData.muscle===id,secondary=support.includes(m.userData.muscle);m.material.vertexColors=!selected&&!secondary;m.material.color.set(selected?0xf58d47:secondary?0x96ab79:0xffffff);m.material.emissive.set(selected?0x602610:0);m.material.emissiveIntensity=.12;m.material.needsUpdate=true;}}
- return {root,meshes,occluders,update,highlight,skeleton,structureCount:[...buckets.values()].reduce((n,b)=>n+b.names.length,0)};
+ // Picking uses low-poly proxies, skinned once on the CPU for the current pose and then cached.
+ function pick(raycaster){
+  if(!pickers.length)for(const m of proxies){
+   const src=m.geometry,pos=src.getAttribute('position'),out=new Float32Array(pos.count*3),v=V();
+   for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);m.applyBoneTransform(i,v).applyMatrix4(m.matrixWorld).toArray(out,i*3);}
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(out,3));geo.setIndex(src.getIndex());geo.computeBoundingSphere();
+   const proxy=new T.Mesh(geo);proxy.userData=m.userData;pickers.push(proxy);
+  }
+  const hit=raycaster.intersectObjects(pickers,false)[0];return hit?hit.object.userData.muscle:null;
+ }
+ function highlight(id,support=[]){for(const m of meshes){const u=m.material.userData.uniforms,c=m.userData.muscle===id?palette.selected:support.includes(m.userData.muscle)?palette.support:palette.muscle;u.uBase.value.set(c[0]);u.uPale.value.set(c[1]);}}
+ return {root,meshes,occluders,update,pick,highlight,skeleton,structureCount:occluders.reduce((n,m)=>n+m.userData.structures.length,0)};
 }

@@ -1,1 +1,18 @@
-{"name":"muscle-atlas","private":true,"type":"module","scripts":{"start":"python3 -m http.server 4173 --directory dist","check":"node --check dist/app.js && node --check dist/model.js && node --check dist/data.js"}}
+{
+  "name": "muscle-atlas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 4173 --directory dist",
+    "check": "node --check dist/app.js && node --check dist/model.js && node --check dist/data.js",
+    "build:body": "node tools/build-body.mjs --verbose",
+    "test": "node tests/model.test.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.2.1",
+    "@gltf-transform/extensions": "^4.2.1",
+    "@gltf-transform/functions": "^4.2.1",
+    "meshoptimizer": "^0.22.0",
+    "three": "^0.169.0"
+  }
+}

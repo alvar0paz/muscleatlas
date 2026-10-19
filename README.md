@@ -6,13 +6,17 @@ An interactive 3D muscle explorer with 16 selectable muscle groups and 21 equipm
 
 Run `python3 -m http.server 4173 --directory dist`, then open http://localhost:4173.
 
-Run `node tests/model.test.mjs` for model, kinematics, contact, transition, and coaching checks. The app is static and requires no build.
+Run `npm test` (or `node tests/model.test.mjs`) for model, kinematics, contact, transition, and coaching checks. The app is static and requires no build.
 
 ## Anatomy
 
-The app loads the licensed Écorché anatomical GLB (634 named structures), derived from BodyParts3D and Z-Anatomy. Actual anatomical meshes replace the former procedural mannequin. Muscles are grouped into 16 tappable exercise regions; selected and supporting regions receive distinct highlights. An anterior connective-tissue cutaway exposes the rectus abdominis. The skeleton, tendons, vertex colors and anatomical contours remain visible.
+The app shows the licensed Écorché anatomical model, derived from BodyParts3D and Z-Anatomy. Muscles are grouped into 16 tappable exercise regions; selected and supporting regions receive distinct highlights. An anterior connective-tissue cutaway exposes the rectus abdominis.
 
-`dist/anatomy.js` assigns blended skinning weights, retargets the static model to the exercise skeleton, and merges it into 18 draw groups. The original GLB, full source credits, license and modification notice are included in `dist/assets`. The model and rig adaptation are CC BY-SA 4.0. Credits and downloads are accessible from How it works.
+The display model, `dist/assets/body.glb` (about 1 MB, 130k triangles), is baked offline from the unchanged source `dist/assets/ecorche.glb` (14 MB, 1M triangles) by `tools/build-body.mjs`. The bake simplifies each structure, assigns blended skinning weights, merges structures into 18 draw groups, adds low-poly picking proxies, and compresses the result with meshopt. The skull, face, eyes and teeth, and the bones of the hands and feet, are replaced by smooth mannequin-style shells, and everything is finished in a soft clay palette. At runtime `dist/anatomy.js` only binds the baked meshes to the exercise skeleton.
+
+To rebuild the display model after changing the rig rules in `dist/anatomy.js`, run `npm install`, then `npm run build:body`. The build tools are development dependencies only; the site stays static.
+
+The original GLB, full source credits, license and modification notice are included in `dist/assets`. The model and rig adaptation are CC BY-SA 4.0. Credits and downloads are accessible from How it works.
 
 This is an adult male anatomy teaching model. The added animation rig is illustrative, not motion capture, clinical validation, or personalized form assessment.
 
@@ -35,11 +39,12 @@ General technique references: [ACE Exercise Library](https://www.acefitness.org/
 
 ## Files
 
-- `dist/anatomy.js`: licensed mesh loading, skinning, anatomical cutaway, highlighting, rig transforms.
+- `dist/anatomy.js`: baked model loading, rig rules, picking, clay highlighting, rig transforms.
+- `tools/build-body.mjs`: bakes `dist/assets/body.glb` from the source model.
 - `dist/motion.js`: trajectories, timing, fixed-length inverse kinematics, joint angles.
 - `dist/data.js`: exercise choices, muscle metadata, phase cues, common mistakes.
 - `dist/app.js`: explorer UI, rendering, camera controls, guided playback.
 
-Three.js 0.169.0 is vendored under `dist/vendor` (MIT license). Google Fonts provides DM Sans and Manrope with system-font fallbacks. No accounts or personal data are collected by the application; hosting retains the existing private access setting.
+Three.js 0.169.0 (minified build, GLTF loader and meshopt decoder) is vendored under `dist/vendor` (MIT license). Google Fonts provides DM Sans and Manrope with system-font fallbacks. No accounts or personal data are collected by the application; hosting retains the existing private access setting.
 
 New movements: crunch, lying leg raise, seated Russian twist, pistol squat, split squat, and forward lunge. Reverse and side lunges remain available. Pistol and split squat demos show one side; users switch sides after a set.
