@@ -66,6 +66,26 @@ export function pose(type='stand',time=0,transition=true){
   p.hip.set(0,.98,-.45);p.shoulder.set(0,1.17,.654);const side=Math.floor(time)%2?1:-1;
   for(const s of [-1,1]){const a=p[s],ar=s===side?u:0,le=s===-side?u:0;a.wrist.set(s*.39,.10+1.07*ar,.654+1.065*ar);a.elbow.set(s*.39,.62+.55*ar,.654+.56*ar);a.hand.copy(a.wrist).add(V(0,0,.19));a.knee.set(s*.16,.12+.72*le,-.45-.84*le);a.ankle.set(s*.16,.12+.58*le,-1.25-.84*le);}
  }
+ if(type==='crunch'||type==='legraise'){
+  p.hip.set(0,.24,-.38);p.shoulder.set(0,.24,.74);p.spineBend=type==='crunch'?.32*u:0;
+  for(const k of [-1,1]){const a=p[k];
+   if(type==='crunch'){a.ankle.set(k*.21,.12,-1.13);a.knee.set(k*.21,.92,-1.05);a.elbow.set(k*.48,.37,.18);a.wrist.set(k*.20,.48,.44);a.hand.copy(a.wrist).add(V(-k*.12,0,.10));}
+   else {const theta=.30+1.24*u;a.ankle.set(k*.16,.24+1.655*Math.sin(theta),-.38-1.655*Math.cos(theta));a.knee.set(k*.16,.24+.86*Math.sin(theta)+.02,-.38-.86*Math.cos(theta));a.elbow.set(k*.43,.15,.22);a.wrist.set(k*.45,.13,-.27);a.hand.copy(a.wrist).add(V(0,0,-.19));}
+  }
+ }
+ if(type==='twist'){
+  p.hip.set(0,.23,-.35);p.shoulder.copy(p.hip).add(V(0,1.04,-.416));p.chestTwist=(Math.floor(time)%2?-1:1)*.45*u;
+  for(const k of [-1,1]){const a=p[k];a.ankle.set(k*.22,.12,.93);a.knee.set(k*.22,.78,.28);a.elbow.copy(p.shoulder).add(V(k*.39,-.38,.31));a.wrist.copy(p.shoulder).add(V(k*.10,-.28,.70));a.hand.copy(a.wrist).add(V(-k*.08,0,.10));}
+ }
+ if(type==='split'||type==='lunge'){
+  const moving=type==='lunge',step=moving?u:1,lead=moving?(Math.floor(time)%2?-1:1):1;
+  p.hip.set(0,(moving?1.76:1.48)-(moving?.66:.49)*u,moving?.45*u:.08);p.shoulder.copy(p.hip).add(V(0,1.12,.08));
+  for(const k of [-1,1]){const a=p[k],front=k===lead;a.ankle.set(k*.20,front?.12:.12+.10*step,front?(moving?1.2*u:.72):(moving?0:-.62));a.knee.set(k*.20,front?.87-.10*u:.84-.59*u,front?(moving?1.25*u:.85):(moving?.65:-.26)*step);a.elbow.copy(p.shoulder).add(V(k*.40,-.44,.15));a.wrist.copy(p.shoulder).add(V(k*.16,-.4,.60));a.hand.copy(a.wrist).add(V(-k*.05,.02,.16));}
+ }
+ if(type==='pistol'){
+  p.hip.set(.16,1.74-1.00*u,-.43*u);p.shoulder.copy(p.hip).add(V(0,Math.cos(.10+.58*u),Math.sin(.10+.58*u)).multiplyScalar(lengths.spine));
+  for(const k of [-1,1]){const a=p[k];if(k===1){a.ankle.set(.32,.12,0);a.knee.set(.32,.90-.10*u,.35+.36*u);}else{const theta=.13+1.24*u;a.ankle.copy(p.hip).add(V(-.16,-1.65*Math.cos(theta),1.65*Math.sin(theta)));a.knee.copy(p.hip).add(V(-.16,-.86*Math.cos(theta),.86*Math.sin(theta)));}a.elbow.copy(p.shoulder).add(V(k*.39,-.14,.55));a.wrist.copy(p.shoulder).add(V(k*.28,-.18,1.0));a.hand.copy(a.wrist).add(V(0,0,.19));}
+ }
  if(type==='calf'){p.footTilt=.4*u;for(const k of ['hip','shoulder','head'])p[k].y-=.08*u;for(const s of [-1,1])for(const v of Object.values(p[s]))v.y-=.08*u;}
  if(type==='toeraise')p.footTilt=-.35*u;
  p.footAngles={};
@@ -73,11 +93,15 @@ export function pose(type='stand',time=0,transition=true){
   if(['fullpushup','plank'].includes(type))p.footAngles[s]=[1.2,0,0];
   if(type==='pushup')p.footAngles[s]=[2.1,0,0];
   if(['pulldown','birddog'].includes(type))p.footAngles[s]=[Math.PI,0,0];
-  if(type==='deadbug')p.footAngles[s]=[-Math.PI/2,0,0];
+  if(['deadbug','legraise'].includes(type))p.footAngles[s]=[-Math.PI/2,0,0];
+  if(type==='crunch')p.footAngles[s]=[0,Math.PI,0];
+  if(type==='split'&&s===-1)p.footAngles[s]=[.65,0,0];
+  if(type==='lunge'&&s!==(Math.floor(time)%2?-1:1))p.footAngles[s]=[.65*u,0,0];
+  if(type==='pistol'&&s===-1)p.footAngles[s]=[-1.25*u,0,0];
   if(type==='bridge')p.footAngles[s]=[0,Math.PI,0];
   if(type==='reverse'&&s===(Math.floor(time)%2?-1:1))p.footAngles[s]=[.8*u,0,0];
  }
- const supine=['deadbug','bridge'].includes(type);
+ const supine=['deadbug','bridge','crunch','legraise'].includes(type);
  if(supine)for(const s of [-1,1])for(const v of Object.values(p[s]))v.x*=-1;
  const up=p.shoulder.clone().sub(p.hip).normalize();
  p.shoulder.copy(p.hip).addScaledVector(up,lengths.spine);p.head.copy(p.shoulder).addScaledVector(up,.355);
@@ -87,6 +111,12 @@ export function pose(type='stand',time=0,transition=true){
   const handDir=a.hand.clone().sub(a.wrist).normalize(),arm=solveLimb(a.shoulder,a.wrist,a.elbow,lengths.upperArm,lengths.forearm);
   a.elbow.copy(arm.joint);a.wrist.copy(arm.end);a.hand.copy(a.wrist).addScaledVector(handDir,.19);
   const leg=solveLimb(a.hip,a.ankle,a.knee,lengths.thigh,lengths.shin);a.knee.copy(leg.joint);a.ankle.copy(leg.end);
+ }
+ if(p.spineBend||p.chestTwist){
+  const pivot=p.hip.clone().addScaledVector(up,.45),q=new T.Quaternion().setFromAxisAngle(right,p.spineBend||0),twist=new T.Quaternion().setFromAxisAngle(up,p.chestTwist||0);q.premultiply(twist);
+  const rotate=v=>v.sub(pivot).applyQuaternion(q).add(pivot);
+  p.chestCenter=rotate(p.shoulder.clone());rotate(p.head);
+  for(const k of [-1,1])for(const key of ['shoulder','elbow','wrist','hand'])rotate(p[k][key]);
  }
  if(type==='curl'||type==='wrist'){
   // Mirror the second repetition so both arms can be studied.

@@ -17,11 +17,11 @@ $('guidesBtn').onclick=()=>{guidesOn=!guidesOn;$('guidesBtn').textContent=guides
 document.querySelectorAll('[data-phase]').forEach(b=>b.onclick=()=>{const hold=['plank','sideplank'].includes(exercises[selected.exercise].motion);progress=Math.floor(progress)+(hold?[.02,.22,.5,.92]:[.02,.28,.50,.80])[Number(b.dataset.phase)];playing=false;$('pauseBtn').textContent='▶';$('pauseBtn').setAttribute('aria-label','Play animation');});
 select('chest');
 try{
- scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(32,1,.1,100);renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;viewport.append(renderer.domElement);$('loading').hidden=true;
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(32,1,.1,100);renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;viewport.append(renderer.domElement);$('loading').textContent='Loading anatomical model…';$('demoBtn').disabled=true;
  scene.add(new THREE.HemisphereLight(0xfffcf1,0x7b8669,1.8));const key=new THREE.DirectionalLight(0xfff1dc,2.4);key.position.set(-3,6,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-4;key.shadow.camera.right=4;key.shadow.camera.top=5;key.shadow.camera.bottom=-4;key.shadow.normalBias=.025;key.shadow.bias=-.0005;key.shadow.radius=4;scene.add(key);const fill=new THREE.DirectionalLight(0xffffff,1.2);fill.position.set(4,3,-2);scene.add(fill);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.075}));floor.rotation.x=-Math.PI/2;floor.position.y=.015;floor.receiveShadow=true;scene.add(floor);
  const ring=new THREE.Mesh(new THREE.RingGeometry(.75,.757,96),new THREE.MeshBasicMaterial({color:0xa9b099,transparent:true,opacity:.35,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.017;scene.add(ring);const outer=new THREE.Mesh(new THREE.RingGeometry(1.1,1.104,96),new THREE.MeshBasicMaterial({color:0xb3baa4,transparent:true,opacity:.22,side:THREE.DoubleSide}));outer.rotation.x=-Math.PI/2;outer.position.y=.018;scene.add(outer);
- body=createBody(scene);body.update(pose());body.highlight(selected.id,exercises[selected.exercise].works.filter(x=>x!==selected.id));
+ body=await createBody(scene);$('loading').hidden=true;$('demoBtn').disabled=false;body.update(pose());body.highlight(selected.id,exercises[selected.exercise].works.filter(x=>x!==selected.id));
  const resize=()=>{const w=viewport.clientWidth,h=viewport.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};new ResizeObserver(resize).observe(viewport);resize();
  let down=null,dragging=false,lastX=0,lastY=0;
  viewport.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};lastX=e.clientX;lastY=e.clientY;dragging=false;viewport.setPointerCapture(e.pointerId);});
@@ -37,7 +37,7 @@ try{
   guideGroup.visible=isDemo&&guidesOn;if(!guideGroup.visible)return;
   const a=p[p[1].shoulder.x>=p[-1].shoulder.x?1:-1];let pts;
   if(coach.joint==='elbow')pts=[a.shoulder,a.elbow,a.wrist];else if(coach.joint==='wrist')pts=[a.elbow,a.wrist,a.hand];else if(coach.joint==='hip')pts=[a.hip.clone().add(p.shoulder.clone().sub(p.hip)),a.hip,a.knee];else if(coach.joint==='ankle')pts=[a.knee,a.ankle,a.ankle.clone().add(new THREE.Vector3(0,-.24*Math.sin(p.footTilt||0),.24*Math.cos(p.footTilt||0)))];else pts=[a.hip,a.knee,a.ankle];
-  guideLine.geometry.setFromPoints(pts);guideLine.computeLineDistances();spineLine.geometry.setFromPoints([p.head,p.shoulder,p.hip]);spineLine.computeLineDistances();guideDots.forEach((d,i)=>d.position.copy(pts[i]));
+  guideLine.geometry.setFromPoints(pts);guideLine.computeLineDistances();spineLine.geometry.setFromPoints([p.head,p.chestCenter||p.shoulder,p.hip]);spineLine.computeLineDistances();guideDots.forEach((d,i)=>d.position.copy(pts[i]));
   $('jointReadout').textContent=`${coach.joint[0].toUpperCase()+coach.joint.slice(1)} ${jointAngle(...pts)}° · illustrated pose`;
  }
  let last=performance.now();const target=new THREE.Vector3(),cam=new THREE.Vector3();
@@ -45,15 +45,15 @@ try{
   requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;const ex=exercises[selected.exercise],coach=coaching[ex.motion];
   if(isDemo&&playing)progress+=dt*speed/(['plank','sideplank'].includes(ex.motion)?8:6.8);
   angle+=(desiredAngle-angle)*Math.min(1,dt*8);
-  const floorDemo=isDemo&&!['curl','wrist','squat','calf','lateral','reverse','toeraise'].includes(ex.motion);
+  const floorDemo=isDemo&&!['curl','wrist','squat','calf','lateral','reverse','toeraise','pistol','split','lunge'].includes(ex.motion);
   const p=pose(isDemo?ex.motion:'stand',progress);body.update(p);ring.visible=outer.visible=!isDemo;updateGuides(p,coach);
   const detail=isDemo&&['calf','toeraise','curl','wrist'].includes(ex.motion);const centerY=detail?(['calf','toeraise'].includes(ex.motion)?.65:2.25):floorDemo?.65:1.82;target.set(0,centerY,0);const narrow=Math.max(1,.70/camera.aspect);const dist=(detail?(['calf','toeraise'].includes(ex.motion)?3.6:4.5):floorDemo?Math.max(4.2,(['birddog','pulldown'].includes(ex.motion)?8.6:6.8)/camera.aspect):7.7)*(floorDemo?1:narrow)*zoom;
   cam.set(Math.sin(angle)*dist,centerY+((isDemo?.12:.19)+elevation)*dist,Math.cos(angle)*dist);camera.position.copy(cam);camera.lookAt(target);
   if(isDemo){const state=cycle(progress,ex.motion);$('scrub').value=String((progress%1)*100);$('phaseLabel').textContent=['SETUP','MOVE WITH CONTROL','PAUSE & FEEL','RETURN SLOWLY'][state.phase];$('formCue').textContent=coach.cues[state.phase];document.querySelectorAll('[data-phase]').forEach(b=>{b.classList.toggle('active',Number(b.dataset.phase)===state.phase);b.setAttribute('aria-pressed',String(Number(b.dataset.phase)===state.phase));});
-   const alternating=['deadbug','birddog','reverse','lateral','curl','wrist'].includes(ex.motion);$('sideCue').textContent=alternating?`Repetition ${Math.floor(progress)+1} · alternating sides`:(detail?'Detail view · demonstration timing':'Study the movement · demonstration timing');
+   const alternating=['deadbug','birddog','reverse','lateral','curl','wrist','lunge','twist'].includes(ex.motion);$('sideCue').textContent=alternating?`Repetition ${Math.floor(progress)+1} · alternating sides`:(detail?'Detail view · demonstration timing':'Study the movement · demonstration timing');
    document.querySelectorAll('#steps li').forEach((li,i)=>li.classList.toggle('current',i===(state.phase===0?0:state.phase===3?2:1)));
   }
   renderer.render(scene,camera);
  }
  camera.position.set(0,3.3,8);requestAnimationFrame(frame);
-}catch(error){console.error(error);$('loading').hidden=false;$('loading').textContent='3D needs WebGL. Try a browser with hardware acceleration enabled. You can still explore the muscle list and exercise instructions.';$('demoBtn').disabled=true;$('demoBtn').textContent='3D preview unavailable';$('floatingLabel').style.display='none';}
+}catch(error){console.error(error);$('loading').hidden=false;$('loading').textContent='The anatomical model could not load. Reload to retry, or check WebGL support. The muscle list and exercise instructions are still available.';$('demoBtn').disabled=true;$('demoBtn').textContent='3D preview unavailable';$('floatingLabel').style.display='none';}
