@@ -20,7 +20,7 @@ const SRC=new URL('../dist/assets/ecorche.glb',import.meta.url),OUT=new URL('../
 const SCALE=2;            // runtime units: soles on y=0, about 3.4 tall
 const ERROR=.0025;        // simplification error in runtime units (about 1.25 mm on the body)
 const PICK_ERROR=.012;    // picking proxies only need to be close
-const RELAX=+(process.env.RELAX??14); // smoothing passes for the head: low keeps a sculpted face, high gives an egg
+const RELAX=+(process.env.RELAX??8); // smoothing passes for the head: low keeps a sculpted face, high gives an egg
 const WRIST=1.79,ANKLE=.2; // rest-pose heights below which forearm and shin structures sit inside the hand and foot shells
 const verbose=process.argv.includes('--verbose');
 // Structures above the rig's neck line that belong to the neck, not the face or skull.
@@ -96,7 +96,15 @@ function headShell(points){
  const I=sphere.getIndex().array,adj=Array.from({length:nd},()=>new Set());
  for(let j=0;j<I.length;j+=3)for(let k=0;k<3;k++){adj[I[j+k]].add(I[j+(k+1)%3]);adj[I[j+k]].add(I[j+(k+2)%3]);}
  const relax=(times,weight)=>{for(let t=0;t<times;t++){const next=R.slice();for(let j=0;j<nd;j++){let sum=0,n=0;for(const k of adj[j])if(R[k]>0){sum+=R[k];n++;}if(n)next[j]=R[j]>0?R[j]+(sum/n-R[j])*weight:sum/n;}R.set(next);}};
+ // Preserve the brow, nose, cheek and jaw envelope. The cranium can be
+ // smoothed more strongly, without erasing the smaller facial contours.
  relax(RELAX,.5);
+ const faceR=R.slice();relax(10,.5);
+ for(let j=0;j<nd;j++){
+  const front=T.MathUtils.smoothstep(D[j*3+2],.1,.65);
+  const face=front*(1-T.MathUtils.smoothstep(D[j*3+1],.45,.8));
+  R[j]=T.MathUtils.lerp(R[j],faceR[j],face);
+ }
  const P=new Float32Array(nd*3);for(let j=0;j<nd;j++){P[j*3]=c.x+D[j*3]*R[j];P[j*3+1]=c.y+D[j*3+1]*R[j];P[j*3+2]=c.z+D[j*3+2]*R[j];}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(P,3));geo.setIndex(new T.BufferAttribute(Uint32Array.from(I),1));geo.computeVertexNormals();
  const N=geo.getAttribute('normal').array,C=new Float32Array(nd*3);
@@ -169,7 +177,10 @@ for(const s of structures){
   // Lock the cut edge so simplification cannot turn it into a saw-tooth.
   I=Uint32Array.from(keep);flags=['LockBorder'];
  }
- const simple=simplify(I,P,ERROR,0,flags);
+ // Reserve the recovered head budget for broad, visible muscle contours.
+ // Internal structures keep the original error bound and group membership.
+ const contour=/deltoid|pectoralis major|biceps brachii|rectus femoris|vastus lateralis|gastrocnemius|gluteus maximus/i.test(s.name);
+ const simple=simplify(I,P,contour?ERROR*.72:ERROR,0,flags);
  // R: ambient occlusion relative to the tissue's brightest tint, softened for a clay finish.
  // G: 0 for muscle belly, 1 for tendon, fascia, bone and cartilage.
  const shade=new Float32Array(C.length),ref=tissueRef[s.tissue];
@@ -184,7 +195,8 @@ for(const s of structures){
 }
 
 for(const [key,shell] of Object.entries(shells)){
- const simple=key==='head'?shell.I:simplify(shell.I,shell.P,ERROR*.4);
+ // Spend triangles on the silhouette, not the uniform sampling grid.
+ const simple=simplify(shell.I,shell.P,ERROR*(key==='head'?.35:.4));
  const {index,out:[p,n,c]}=compact(simple,[{data:shell.P,size:3,count:shell.P.length/3},{data:shell.N,size:3},{data:shell.C,size:3}]);
  append(bucket('skeleton'),{P:p.data,N:n.data,C:c.data,I:index},key.replace(/-?1$/,''),key.endsWith('-1')?-1:1);keptTris+=index.length/3;
  if(verbose)console.log(key.padEnd(14),String(index.length/3).padStart(7),'shell triangles');

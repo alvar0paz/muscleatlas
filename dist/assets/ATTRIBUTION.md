@@ -48,8 +48,8 @@ There is no warranty for either. This is not a medical device and must not be us
 
 The bundled `ecorche.glb` is unchanged from https://charleeh.github.io/ecorche/model/ecorche.glb. Muscle Atlas displays `body.glb`, which is derived from it with these changes:
 
-1. **Simplification.** Each structure is simplified with meshoptimizer to within about 1.25 mm of the source surface, and the result is quantized and meshopt-compressed.
-2. **Replaced structures.** The skull, facial muscles, eyes and teeth are replaced by a smooth head: the outer envelope of those structures, measured radially and relaxed. The bones and intrinsic muscles of the hands and feet, and the ends of the forearm and leg tendons inside them, are replaced by smooth shells lying a few millimetres outside those structures. In all, 260 of the 634 structures are covered by these shells.
+1. **Simplification.** Each structure is simplified with meshoptimizer to within about 1.25 mm of the source surface (about 0.9 mm on selected broad, visible muscle contours), and the result is quantized and meshopt-compressed.
+2. **Replaced structures.** The skull, facial muscles, eyes and teeth are replaced by a smooth head: the outer envelope of those structures, measured radially and relaxed with less smoothing over the facial contours, then simplified within about 0.44 mm. The bones and intrinsic muscles of the hands and feet, and the ends of the forearm and leg tendons inside them, are replaced by smooth shells lying a few millimetres outside those structures. In all, 260 of the 634 structures are covered by these shells.
 3. **Cutaway.** An anterior cutaway in the external/internal oblique and transversus abdominis aponeurotic covering exposes the rectus abdominis.
 4. **Attributes.** Vertex colours are re-encoded as softened ambient occlusion and a muscle-to-tendon blend, rendered in a clay palette instead of the source tissue tints. Blended skinning weights for an illustrative exercise rig are added, structures are merged into exercise regions, and low-poly picking meshes are added.
 5. **Scale.** Coordinates are doubled to the app's units.

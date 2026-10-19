@@ -5,11 +5,11 @@ import {createBody,pose,cycle,lengths} from '../dist/model.js';
 import {bodyLoader} from '../dist/anatomy.js';
 import {muscles,exercises,coaching} from '../dist/data.js';
 const bytes=fs.readFileSync(new URL('../dist/assets/body.glb',import.meta.url));
-assert.ok(bytes.byteLength<3*1048576,'Baked body should stay small enough to load quickly');
+assert.ok(bytes.byteLength<1250000,'Refined body must stay within its 1.25 MB download budget');
 const source=await bodyLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
 const scene=new THREE.Scene(),body=await createBody(scene,source),ids=new Set(muscles.map(m=>m.id));
 assert.equal(body.structureCount,374,'634 source structures less the 260 covered by the head, hand and foot shells');
-const triangles=body.occluders.reduce((n,m)=>n+m.geometry.index.count/3,0);assert.ok(triangles<200000,`Render budget exceeded: ${triangles} triangles`);
+const triangles=body.occluders.reduce((n,m)=>n+m.geometry.index.count/3,0);assert.ok(triangles<135000,`Render budget exceeded: ${triangles} triangles`);
 assert.ok(body.occluders.length<25,'Merge groups to keep draw calls low');
 for(const m of body.occluders){const p=m.geometry.getAttribute('position'),w=m.geometry.getAttribute('skinWeight');assert.ok(p.count>0);for(let i=0;i<w.count;i++)assert.ok(Math.abs(w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i)-1)<1e-5);}
 assert.equal(ids.size,16);

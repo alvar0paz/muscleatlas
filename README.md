@@ -12,7 +12,7 @@ Run `npm test` (or `node tests/model.test.mjs`) for model, kinematics, contact, 
 
 The app shows the licensed Écorché anatomical model, derived from BodyParts3D and Z-Anatomy. Muscles are grouped into 16 tappable exercise regions; selected and supporting regions receive distinct highlights. An anterior connective-tissue cutaway exposes the rectus abdominis.
 
-The display model, `dist/assets/body.glb` (about 1 MB, 130k triangles), is baked offline from the unchanged source `dist/assets/ecorche.glb` (14 MB, 1M triangles) by `tools/build-body.mjs`. The bake simplifies each structure, assigns blended skinning weights, merges structures into 18 draw groups, adds low-poly picking proxies, and compresses the result with meshopt. The skull, face, eyes and teeth, and the bones of the hands and feet, are replaced by smooth mannequin-style shells, and everything is finished in a soft clay palette. At runtime `dist/anatomy.js` only binds the baked meshes to the exercise skeleton.
+The display model, `dist/assets/body.glb` (about 1.19 MB, 126k triangles), is baked offline from the unchanged source `dist/assets/ecorche.glb` (14 MB, 1M triangles) by `tools/build-body.mjs`. The bake simplifies each structure, assigns blended skinning weights, merges structures into 18 draw groups, adds low-poly picking proxies, and compresses the result with meshopt. The skull, face, eyes and teeth, and the bones of the hands and feet, are replaced by smooth shells, with facial contours preserved on the head, and everything is finished in a soft clay palette. At runtime `dist/anatomy.js` only binds the baked meshes to the exercise skeleton.
 
 To rebuild the display model after changing the rig rules in `dist/anatomy.js`, run `npm install`, then `npm run build:body`. The build tools are development dependencies only; the site stays static.
 
@@ -54,3 +54,9 @@ New movements: crunch, lying leg raise, seated Russian twist, pistol squat, spli
 The former opposite-hand self-resisted curl is replaced by a seated leg-weight curl and a short isometric hold. Both use a sturdy chair and the weight of the relaxed same-side leg; neither needs weights, bands, or an improvised hanging support. The demo repeats one side for a set instead of interpolating the arms across the body. The palm tracks the underside of the thigh, the other foot stays planted, and a lightweight chair is drawn only for these movements. These are limited-load alternatives, not a claim of equivalence to loaded curls or chin-ups.
 
 Exercise rationale: [ATHLEAN-X's demonstration of leg-weight biceps work](https://www.youtube.com/watch?v=kzohU7hbN9I) and [ACE on biceps function and loading](https://www.acefitness.org/resources/pros/expert-articles/9033/building-better-biceps-evidence-based-exercises-for-strength-and-function/). The seated version and hold are adaptations, not a validated training protocol. The model is illustrative.
+
+## Lightweight contour refinement
+
+The head uses regional smoothing to retain the brow, nose, cheek and jaw contours while keeping the cranium smooth. Error-bounded simplification replaces its uniform dense sampling. The recovered triangle budget retains finer geometry on the deltoids, pectoralis major, biceps brachii, rectus femoris, vastus lateralis, gastrocnemius and gluteus maximus. Other structures keep the previous simplification tolerance. No textures, runtime subdivisions, extra render groups, or external assets are added.
+
+Measured display asset: **1,191,436 bytes / 126,143 render triangles**, versus **1,209,672 bytes / 130,409 triangles** before refinement. Both use 18 render groups and 16 selectable muscle regions. This improves surface fidelity to the existing source; it does not change the anatomical coverage or validate the exercise rig.
