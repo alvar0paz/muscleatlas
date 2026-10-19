@@ -1,6 +1,6 @@
 # Muscle Atlas
 
-An interactive 3D muscle explorer with 16 selectable muscle groups and 21 equipment-free movement demonstrations.
+An interactive 3D muscle explorer with 16 selectable muscle groups and 22 bodyweight movement demonstrations (a sturdy chair for the biceps variations).
 
 ## Preview and checks
 
@@ -33,7 +33,7 @@ This is an adult male anatomy teaching model. The added animation rig is illustr
 - Planks illustrate a supported isometric hold. Hold timing is shortened for demonstration.
 - Reduced-motion preferences start the player paused.
 
-Joint trajectories use analytic two-bone inverse kinematics to retain arm and leg lengths. There are checks for planted feet, grounded plank supports, continuous arm-switch transitions, and 4,221 sampled poses. This is illustrative animation, not motion capture or personalized form assessment. Ranges are conservative; demonstrations have not been reviewed by a movement professional.
+Joint trajectories use analytic two-bone inverse kinematics to retain arm and leg lengths. There are checks for planted feet, grounded plank supports, continuous arm-switch transitions, and 4,422 sampled poses. This is illustrative animation, not motion capture or personalized form assessment. Ranges are conservative; demonstrations have not been reviewed by a movement professional.
 
 General technique references: [ACE Exercise Library](https://www.acefitness.org/resources/everyone/exercise-library/) and [NASM Exercise Library](https://www.nasm.org/workout-exercise-guidance).
 
@@ -48,3 +48,9 @@ General technique references: [ACE Exercise Library](https://www.acefitness.org/
 Three.js 0.169.0 (minified build, GLTF loader and meshopt decoder) is vendored under `dist/vendor` (MIT license). Google Fonts provides DM Sans and Manrope with system-font fallbacks. No accounts or personal data are collected by the application; hosting retains the existing private access setting.
 
 New movements: crunch, lying leg raise, seated Russian twist, pistol squat, split squat, and forward lunge. Reverse and side lunges remain available. Pistol and split squat demos show one side; users switch sides after a set.
+
+## Biceps alternatives
+
+The former opposite-hand self-resisted curl is replaced by a seated leg-weight curl and a short isometric hold. Both use a sturdy chair and the weight of the relaxed same-side leg; neither needs weights, bands, or an improvised hanging support. The demo repeats one side for a set instead of interpolating the arms across the body. The palm tracks the underside of the thigh, the other foot stays planted, and a lightweight chair is drawn only for these movements. These are limited-load alternatives, not a claim of equivalence to loaded curls or chin-ups.
+
+Exercise rationale: [ATHLEAN-X's demonstration of leg-weight biceps work](https://www.youtube.com/watch?v=kzohU7hbN9I) and [ACE on biceps function and loading](https://www.acefitness.org/resources/pros/expert-articles/9033/building-better-biceps-evidence-based-exercises-for-strength-and-function/). The seated version and hold are adaptations, not a validated training protocol. The model is illustrative.

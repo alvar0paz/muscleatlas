@@ -5,7 +5,7 @@ function rawPose(type='stand',t=0){const p=stand(),u=(1-Math.cos(t*Math.PI*2))/2
  if(type==='squat'){p.hip.y-=.65*u;p.hip.z=-.5*u;p.shoulder.y-=.76*u;p.shoulder.z=-.12*u;p.head.y-=.78*u;p.head.z=.02*u;for(const s of [-1,1]){const a=p[s];a.hip.y=p.hip.y;a.hip.z=p.hip.z;a.shoulder.y-=.76*u;a.shoulder.z=-.12*u;a.knee.set(s*.3,.84-.10*u,.36*u);a.ankle.x=s*.32;a.elbow.set(s*.47,2.45-.55*u,.48*u);a.wrist.set(s*.40,2.2-.3*u,.88*u);a.hand.copy(a.wrist).add(V(0,-.13,.12));}}
  if(type==='calf'){for(const k of ['hip','shoulder','head'])p[k].y+=.18*u;for(const s of [-1,1])for(const v of Object.values(p[s]))v.y+=.18*u;p.footTilt=-.4*u;}
  if(type==='lateral'){const v=side*u;p.hip.set(v*.45,1.78-u*.38,-.23*u);p.shoulder.set(v*.42,2.97-u*.45,-.03*u);p.head.set(v*.42,3.38-u*.47,.02*u);for(const s of [-1,1]){const a=p[s],near=s===side;a.hip.copy(p.hip).add(V(s*.18,0,0));a.ankle.x=s*.78;a.knee.set(s*(near?.69:.52),.84-u*(near?.13:0),near?.29*u:0);a.shoulder.copy(p.shoulder).add(V(s*.45,-.04,0));a.elbow.copy(p.shoulder).add(V(s*.46,-.45,.27));a.wrist.copy(p.shoulder).add(V(s*.15,-.45,.65));a.hand.copy(a.wrist).add(V(-s*.08,0,.1));}}
- if(type==='curl'||type==='wrist'){const a=p[-1],b=p[1];a.elbow.set(-.43,2.38,.04);let ang=type==='curl'?.2+u*1.4:1.1;a.wrist.copy(a.elbow).add(V(0,-Math.cos(ang)*.51,Math.sin(ang)*.51));a.hand.copy(a.wrist).add(V(0,type==='wrist'?.02+u*.1:-Math.cos(ang)*.16,Math.sin(ang)*.16));b.elbow.set(.36,2.38,.25);b.wrist.copy(a.wrist).add(V(.06,.06,.01));b.hand.copy(a.hand).add(V(.04,.03,0));}
+ if(type==='wrist'){const a=p[-1],b=p[1];a.elbow.set(-.43,2.38,.04);const ang=1.1;a.wrist.copy(a.elbow).add(V(0,-Math.cos(ang)*.51,Math.sin(ang)*.51));a.hand.copy(a.wrist).add(V(0,.02+u*.1,Math.sin(ang)*.16));b.elbow.set(.36,2.38,.25);b.wrist.copy(a.wrist).add(V(.06,.06,.01));b.hand.copy(a.hand).add(V(.04,.03,0));}
  if(type==='pushup'){p.hip.set(0,.62-.22*u,-.30);p.shoulder.set(0,.8-.43*u,.85);p.head.set(0,.82-.43*u,1.27);for(const s of [-1,1]){const a=p[s];a.hip.copy(p.hip).add(V(s*.18,0,0));a.shoulder.copy(p.shoulder).add(V(s*.43,0,0));a.elbow.set(s*(.43+.21*u),.43-.16*u,.72-.18*u);a.wrist.set(s*.46,.12,1.04);a.hand.set(s*.46,.10,1.23);a.knee.set(s*.2,.13,-.98);a.ankle.set(s*.2,.47,-1.63);}}
  if(type==='pulldown'){p.hip.set(0,.27,-.35);p.shoulder.set(0,.32,.8);p.head.set(0,.33,1.19);for(const s of [-1,1]){const a=p[s];a.hip.copy(p.hip).add(V(s*.18,0,0));a.shoulder.copy(p.shoulder).add(V(s*.43,0,0));a.elbow.set(s*(.51+.18*u),.35,1.35-.7*u);a.wrist.set(s*(.38+.32*u),.38,1.88-.72*u);a.hand.copy(a.wrist).add(V(0,0,.18));a.knee.set(s*.2,.19,-1.16);a.ankle.set(s*.21,.14,-1.91);}}
  if(type==='birddog'){p.hip.set(0,.93,-.45);p.shoulder.set(0,.99,.72);p.head.set(0,1.02,1.13);for(const s of [-1,1]){const a=p[s],arm=s===side?u:0,leg=s===-side?u:0;a.hip.copy(p.hip).add(V(s*.18,0,0));a.shoulder.copy(p.shoulder).add(V(s*.42,0,0));a.elbow.set(s*.43,.5+arm*.5,.74+arm*.55);a.wrist.set(s*.43,.12+arm*.88,.77+arm*1.02);a.hand.copy(a.wrist).add(V(0,-.02,.17));a.knee.set(s*.2,.15+leg*.80,-.47-leg*.75);a.ankle.set(s*.2,.13+leg*.8,-1.2-leg*.75);}}
@@ -18,7 +18,7 @@ export const lengths={upperArm:.57,forearm:.50,thigh:.86,shin:.80,spine:1.12};
 const smooth=x=>{const v=T.MathUtils.clamp(x,0,1);return v*v*(3-2*v);};
 export function cycle(time,type){
  const t=((time%1)+1)%1;
- if(type==='sideplank'||type==='plank'){
+ if(['sideplank','plank','leghold'].includes(type)){
   const phase=t<.12?0:t<.28?1:t<.82?2:3;
   return {phase,amount:t<.12?0:t<.28?smooth((t-.12)/.16):t<.82?1:1-smooth((t-.82)/.18),fraction:t};
  }
@@ -37,6 +37,27 @@ export function solveLimb(start,target,hint,a,b){
 export function pose(type='stand',time=0,transition=true){
  const {amount:u}=cycle(time,type);const rawTime=Math.acos(1-2*u)/(Math.PI*2)+Math.floor(time);let p=rawPose(type,rawTime);
  if(type==='stand'){p.hip.y=1.76;}
+ if(type==='legcurl'||type==='leghold'){
+  // The right palm follows the underside of the same thigh. There is no
+  // across-body arm swap; a set ends before the user changes sides.
+  p.hip.set(0,1.02,0);p.shoulder.copy(p.hip).add(V(0,Math.cos(.72),Math.sin(.72)).multiplyScalar(lengths.spine));
+  for(const s of [-1,1]){
+   const a=p[s],theta=s===1?.04+.32*u:-.1165;
+   a.knee.set(s*.16,1.02+lengths.thigh*Math.sin(theta),lengths.thigh*Math.cos(theta));
+   a.ankle.copy(a.knee).add(V(0,-lengths.shin,0));
+   if(s===1){
+    a.hand.copy(a.knee).add(V(0,-.16,-.16));
+    a.wrist.copy(a.hand).add(V(.18,-.015,-.059));
+    a.elbow.set(.55,1.35,.35);
+   }else{
+    a.hand.copy(a.knee).add(V(-.08,.16,-.16));
+    a.wrist.copy(a.hand).add(V(-.18,.015,-.059));
+    a.elbow.set(-.60,1.38,.45);
+   }
+  }
+  p.handFront={1:V(0,1,0),'-1':V(0,-1,0)};
+ }
+
  if(type==='squat'){
   p.hip.set(0,1.76-.62*u,-.40*u);p.shoulder.copy(p.hip).add(V(0,Math.cos(.08+.36*u),Math.sin(.08+.36*u)).multiplyScalar(lengths.spine));
   for(const s of [-1,1]){p[s].ankle.set(s*.30,.12,0);p[s].knee.set(s*.28,.90-.18*u,.45*u);p[s].wrist.copy(p.shoulder).add(V(s*.28,-.16,.85));p[s].elbow.copy(p.shoulder).add(V(s*.4,-.36,.4));p[s].hand.copy(p[s].wrist).add(V(0,0,.18));}
@@ -118,11 +139,11 @@ export function pose(type='stand',time=0,transition=true){
   p.chestCenter=rotate(p.shoulder.clone());rotate(p.head);
   for(const k of [-1,1])for(const key of ['shoulder','elbow','wrist','hand'])rotate(p[k][key]);
  }
- if(type==='curl'||type==='wrist'){
+ if(type==='wrist'){
   // Mirror the second repetition so both arms can be studied.
   if(Math.floor(time)%2){const left=p[-1],rightArm=p[1];p[-1]=rightArm;p[1]=left;for(const s of [-1,1])for(const v of Object.values(p[s]))v.x*=-1;}
  }
- if(transition&&['curl','wrist'].includes(type)&&cycle(time,type).fraction>.88){
+ if(transition&&type==='wrist'&&cycle(time,type).fraction>.88){
   const next=pose(type,Math.floor(time)+1,false),mix=smooth((cycle(time,type).fraction-.88)/.12);
   for(const s of [-1,1]){const a=p[s],b=next[s],target=a.wrist.clone().lerp(b.wrist,mix),hint=a.elbow.clone().lerp(b.elbow,mix),direction=a.hand.clone().sub(a.wrist).lerp(b.hand.clone().sub(b.wrist),mix).normalize(),arm=solveLimb(a.shoulder,target,hint,lengths.upperArm,lengths.forearm);a.elbow.copy(arm.joint);a.wrist.copy(arm.end);a.hand.copy(a.wrist).addScaledVector(direction,.19);}
  }

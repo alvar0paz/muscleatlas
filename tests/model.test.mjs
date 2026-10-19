@@ -35,7 +35,7 @@ console.log(`PASS: ${ids.size} selectable groups, ${Object.keys(exercises).lengt
 const side=pose('sideplank',.5);
 assert.ok(Math.abs(side[-1].knee.y-.12)<.005,'Side-plank support knee must be grounded');
 assert.ok(Math.abs(side[-1].elbow.y-.12)<.005,'Side-plank support elbow must be grounded');
-for(const type of ['curl','wrist']){const before=pose(type,.99999),after=pose(type,1);for(const s of [-1,1])assert.ok(before[s].wrist.distanceTo(after[s].wrist)<.001,'Arm switch must be continuous');}
+for(const type of ['legcurl','leghold','wrist']){const before=pose(type,.99999),after=pose(type,1);for(const s of [-1,1])assert.ok(before[s].wrist.distanceTo(after[s].wrist)<.001,'Arm switch must be continuous');}
 
 for(const key of ['crunch','legraise','twist','pistol','split','lunge'])assert.ok(exercises[key],`Missing requested exercise ${key}`);
 for(const t of [.02,.28,.5,.8,.99])assert.ok(pose('pistol',t)[1].ankle.distanceTo(pose('pistol',0)[1].ankle)<.025,'Pistol support foot slides');
@@ -50,3 +50,23 @@ console.log('PASS: baked anatomy under budget, normalized skin weights, requeste
 const absRay=new THREE.Raycaster(new THREE.Vector3(.075,2.25,5),new THREE.Vector3(0,0,-1));
 assert.equal(body.pick(absRay),'abs','Abdominal cutaway must expose selectable rectus');
 for(const t of [.15,.3,.5,.8,.99])assert.ok(Math.abs(pose('lunge',t)[-1].ankle.z)<1e-6,'Forward lunge rear foot must stay in place');
+
+// Regression: the replacement curls keep each arm on its own side, maintain
+// palm/thigh contact and never sweep across the body at the repetition boundary.
+for(const type of ['legcurl','leghold']){
+ const base=pose(type,0);
+ for(let i=0;i<=200;i++){
+  const p=pose(type,i/100);
+  assert.ok(p[1].ankle.y>.12,'Working foot should be free to move');
+  assert.ok(p[-1].ankle.distanceTo(base[-1].ankle)<1e-6,'Support foot must remain planted');
+  assert.ok(p.hip.distanceTo(base.hip)<1e-6,'Pelvis must remain seated');
+  for(const s of [-1,1])for(const joint of ['elbow','wrist','hand'])assert.ok(p[s][joint].x*s>.12,`${type}: ${joint} crosses the body`);
+  assert.ok(p[1].hand.distanceTo(p[1].knee.clone().add(new THREE.Vector3(0,-.16,-.16)))<.003,'Palm must track underside of thigh');
+ }
+ assert.ok(pose(type,.5)[1].knee.y>base[1].knee.y+.2,'Working arm must lift the leg');
+}
+const holdA=pose('leghold',.35),holdB=pose('leghold',.75);
+assert.ok(holdA[1].wrist.distanceTo(holdB[1].wrist)<1e-6,'Hold variation must stay still');
+assert.equal(exercises.curl.equipment,'Sturdy chair');
+assert.ok(!Object.values(exercises).some(ex=>ex.name==='Self-resisted curl'));
+console.log('PASS: seated curl and hold retain support, palm contact, arm separation, and loop continuity.');
