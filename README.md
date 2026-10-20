@@ -22,7 +22,8 @@ This is an adult male anatomy teaching model. The added animation rig is illustr
 
 ## Movement study
 
-- Select a muscle on the body or from the keyboard-accessible searchable list.
+- Select a muscle on the body or from the keyboard-accessible, searchable keypad.
+- Turn the view with the arrow pad (its centre button resets it), drag the model, or flip between Front and Back.
 - Choose a relevant exercise in the movement menu.
 - Play or pause; scrub; switch between 1×, 0.5×, and 0.25× speed.
 - Jump directly to Setup, Move, Hold, or Return. Selecting a phase pauses playback.
