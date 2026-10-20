@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import {createBody,pose,cycle,jointAngle} from './model.js';
+import {createBody,pose,cycle,jointAngle} from './model.js?v=tissue-1';
 import {muscles,exercises,coaching} from './data.js';
 const $=id=>document.getElementById(id),regionNames={upper:'Upper body',core:'Core',lower:'Lower body'};
 let selected=muscles[0],filter='all',sheetOpen=false,isDemo=false,playing=true,speed=1,progress=0,angle=.08,desiredAngle=.08,elevation=0,zoom=1,body,renderer,camera,scene,guidesOn=true,guideGroup,guideLine,spineLine,guideDots=[];
@@ -37,8 +37,8 @@ $('guidesBtn').onclick=()=>{guidesOn=!guidesOn;$('guidesBtn').textContent=guides
 document.querySelectorAll('[data-phase]').forEach(b=>b.onclick=()=>{const hold=['plank','sideplank','leghold'].includes(exercises[selected.exercise].motion);progress=Math.floor(progress)+(hold?[.02,.22,.5,.92]:[.02,.28,.50,.80])[Number(b.dataset.phase)];playing=false;$('pauseBtn').textContent='▶';$('pauseBtn').setAttribute('aria-label','Play animation');});
 select('chest');
 try{
- scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(32,1,.1,100);renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;viewport.append(renderer.domElement);$('loading').textContent='Loading anatomical model…';$('demoBtn').disabled=true;
- scene.add(new THREE.HemisphereLight(0xfffcf1,0x7b8669,1.8));const key=new THREE.DirectionalLight(0xfff1dc,2.4);key.position.set(-3,6,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-4;key.shadow.camera.right=4;key.shadow.camera.top=5;key.shadow.camera.bottom=-4;key.shadow.normalBias=.025;key.shadow.bias=-.0005;key.shadow.radius=4;scene.add(key);const fill=new THREE.DirectionalLight(0xffffff,1.2);fill.position.set(4,3,-2);scene.add(fill);
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(32,1,.1,100);renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;viewport.append(renderer.domElement);$('loading').textContent='Loading anatomical model…';$('demoBtn').disabled=true;
+ scene.add(new THREE.HemisphereLight(0xfffcf1,0x858071,1.35));const key=new THREE.DirectionalLight(0xfff5e7,2.35);key.position.set(-3,6,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-4;key.shadow.camera.right=4;key.shadow.camera.top=5;key.shadow.camera.bottom=-4;key.shadow.normalBias=.025;key.shadow.bias=-.0005;key.shadow.radius=4;scene.add(key);const fill=new THREE.DirectionalLight(0xffffff,.95);fill.position.set(4,3,-2);scene.add(fill);
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.075}));floor.rotation.x=-Math.PI/2;floor.position.y=.015;floor.receiveShadow=true;scene.add(floor);
  // A lightweight chair makes the seated support and floor contacts explicit.
  const chair=new THREE.Group(),chairMaterial=new THREE.MeshStandardMaterial({color:0x7a8067,roughness:.85});

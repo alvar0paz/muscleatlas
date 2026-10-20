@@ -51,7 +51,7 @@ The bundled `ecorche.glb` is unchanged from https://charleeh.github.io/ecorche/m
 1. **Simplification.** Each structure is simplified with meshoptimizer to within about 1.25 mm of the source surface (about 0.9 mm on selected broad, visible muscle contours), and the result is quantized and meshopt-compressed.
 2. **Replaced structures.** The skull, facial muscles, eyes and teeth are replaced by a smooth head: the outer envelope of those structures, measured radially and relaxed with less smoothing over the facial contours, then simplified within about 0.44 mm. The bones and intrinsic muscles of the hands and feet, and the ends of the forearm and leg tendons inside them, are replaced by smooth shells lying a few millimetres outside those structures. In all, 260 of the 634 structures are covered by these shells.
 3. **Cutaway.** An anterior cutaway in the external/internal oblique and transversus abdominis aponeurotic covering exposes the rectus abdominis.
-4. **Attributes.** Vertex colours are re-encoded as softened ambient occlusion and a muscle-to-tendon blend, rendered in a clay palette instead of the source tissue tints. Blended skinning weights for an illustrative exercise rig are added, structures are merged into exercise regions, and low-poly picking meshes are added.
+4. **Attributes.** Vertex colours are re-encoded as softened ambient occlusion and a muscle-to-tendon blend, rendered with muted red muscle tissue and ivory connective tissue instead of the source tints. Blended skinning weights for an illustrative exercise rig are added, structures are merged into exercise regions, and low-poly picking meshes are added.
 5. **Scale.** Coordinates are doubled to the app's units.
 
 `../anatomy.js` adds the rig and selection highlighting at runtime. These modifications, `body.glb`, the resulting deformed meshes and `../anatomy.js` are made available under CC BY-SA 4.0. The skinning is an educational approximation, not a biomechanical simulation. The bake script is `tools/build-body.mjs` in the Muscle Atlas source.
@@ -59,3 +59,7 @@ The bundled `ecorche.glb` is unchanged from https://charleeh.github.io/ecorche/m
 Full source and original notices: https://github.com/Charleeh/ecorche
 
 License: https://creativecommons.org/licenses/by-sa/4.0/
+
+### Tissue rendering refinement
+
+The runtime material adds illustrative, region-directed procedural fibers anchored to the resting surface and carried through skinning, clearer connective-tissue contrast, and stronger shading between structures. These fibers are a visual approximation, not measured individual fascicle directions. The baked geometry, face, skinning, and picking meshes are unchanged. No image textures are added.

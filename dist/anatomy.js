@@ -5,7 +5,7 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Z=V(0,0,1);
 const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
 // Écorché / BodyParts3D / Z-Anatomy, CC BY-SA 4.0. See assets/ATTRIBUTION.md.
 // assets/body.glb is baked from assets/ecorche.glb by tools/build-body.mjs: simplified meshes,
-// skinning weights, exercise groups and a clay tissue palette. It is also CC BY-SA 4.0.
+// skinning weights and exercise groups, with runtime tissue shading. It is also CC BY-SA 4.0.
 export function muscleGroup(name,center){
  const n=name.toLowerCase();
  if(/pectoralis/.test(n))return 'chest';
@@ -61,13 +61,57 @@ export function skinWeights(part,s,y){
  else put('foot'+s,1);
  const total=ws.reduce((a,b)=>a+b[1],0);return ws.map(([k,w])=>[k,w/total]);
 }
-// Clay palette. Vertex colour R is baked ambient occlusion, G blends from muscle belly (0) to tendon or bone (1).
-export const palette={muscle:[0xc27b66,0xe8d9c4],bone:[0xe8dfd0,0xe8dfd0],selected:[0xf08542,0xf7c6a0],support:[0x9fb383,0xdbe2cb]};
-function clay([base,pale]){
- const uniforms={uBase:{value:new T.Color(base)},uPale:{value:new T.Color(pale)}};
- const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:0,side:T.DoubleSide});
+// Vertex R stores softened occlusion; G separates muscle belly from connective tissue.
+// Fibers are illustrative surface detail, not a map of individual anatomical fascicles.
+export const palette={muscle:[0xa65043,0xeee2cc],bone:[0xe8dfd0,0xe8dfd0],selected:[0xe88b43,0xf5e3c9],support:[0x91a579,0xe4e5cf]};
+const fiberGroups=['chest','shoulders','obliques','upperback','lats'];
+function tissueMaterial([base,pale],id,restMatrix){
+ const tissue=id!=='skeleton';
+ const uniforms={uBase:{value:new T.Color(base)},uPale:{value:new T.Color(pale)},uTissue:{value:tissue?1:0},uFiberGroup:{value:fiberGroups.indexOf(id)},uRestMatrix:{value:restMatrix.clone()}};
+ const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.73,metalness:0,side:T.DoubleSide});
  m.userData.uniforms=uniforms;
- m.onBeforeCompile=shader=>{Object.assign(shader.uniforms,uniforms);shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uBase;\nuniform vec3 uPale;').replace('#include <color_fragment>','diffuseColor.rgb*=mix(uBase,uPale,vColor.g)*vColor.r;');};
+ m.customProgramCacheKey=()=> 'atlas-tissue-fibers-v1';
+ m.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,uniforms);
+  // Use unposed, dequantized coordinates: the pattern follows the skinned surface.
+  shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+uniform mat4 uRestMatrix;
+varying vec3 vTissuePosition;`).replace('#include <begin_vertex>',`#include <begin_vertex>
+vTissuePosition=(uRestMatrix*vec4(position,1.0)).xyz;`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+uniform vec3 uBase, uPale;
+uniform float uTissue, uFiberGroup;
+varying vec3 vTissuePosition;
+float fiberPhase(vec3 p){
+ float x=abs(p.x), y=p.y, z=p.z;
+ // Broad fan patterns on the chest and shoulder; diagonal flanks/back;
+ // lengthwise bundles on the limbs. Mirrored in the anatomical rest pose.
+ if(uFiberGroup==0.0) return atan(y-2.76,x-.49)*30.0+z*12.0;
+ if(uFiberGroup==1.0) return atan(x-.51,y-2.43)*32.0+z*35.0;
+ if(uFiberGroup==2.0) return (y+x*.82+z*.28)*205.0;
+ if(uFiberGroup==3.0) return (y-x*.64+z*.22)*190.0;
+ if(uFiberGroup==4.0) return atan(y-2.67,x-.44)*33.0+z*12.0;
+ return (x+z*.65+.018*sin(y*4.5))*310.0;
+}
+`).replace('#include <color_fragment>',`
+float tendon=smoothstep(.12,.82,vColor.g);
+float belly=(1.0-smoothstep(.18,.7,vColor.g))*uTissue;
+float phase=fiberPhase(vTissuePosition);
+// Fade before the fibers become sub-pixel; avoid moire at whole-body scale.
+float resolved=1.0-smoothstep(.8,2.8,fwidth(phase));
+float strands=sin(phase+.24*sin(phase*.37+vTissuePosition.y*7.0));
+float fiber=strands*resolved*belly;
+float cavity=mix(vColor.r,clamp((vColor.r-.5)*2.0,0.0,1.0)*.66+.34,uTissue);
+diffuseColor.rgb*=mix(uBase,uPale,tendon)*cavity*(1.0+.075*fiber);
+`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+// Screen-space surface gradient adds shallow relief without vertices or textures.
+vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
+vec3 rx=cross(dy,normal), ry=cross(normal,dx);
+float det=dot(dx,rx);
+vec3 grad=(rx*dFdx(fiber)+ry*dFdy(fiber))/max(abs(det),1e-8)*sign(det);
+normal=normalize(normal-.00045*grad);
+`);
+ };
  return m;
 }
 function frame(a,b,front=Z){
@@ -85,7 +129,7 @@ export async function createBody(scene,source=null){
  const sources=[];asset.scene.traverse(o=>{if(o.isMesh)sources.push(o);});
  for(const o of sources){
   const {group:id,pick}=o.userData,muscle=['skeleton','other-muscle'].includes(id)?null:id;
-  const m=new T.SkinnedMesh(o.geometry,pick?new T.MeshBasicMaterial():clay(muscle||id==='other-muscle'?palette.muscle:palette.bone));
+  const m=new T.SkinnedMesh(o.geometry,pick?new T.MeshBasicMaterial():tissueMaterial(muscle||id==='other-muscle'?palette.muscle:palette.bone,id,o.matrixWorld));
   // Baked positions are quantized; the node matrix restores metres, so bind with it.
   m.name=id;m.matrixAutoUpdate=false;m.matrix.copy(o.matrixWorld);m.userData={muscle,structures:o.userData.structures||[]};
   root.add(m);m.updateMatrixWorld(true);m.bind(skeleton,m.matrixWorld.clone());m.frustumCulled=false;
