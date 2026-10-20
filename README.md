@@ -22,7 +22,9 @@ This is an adult male anatomy teaching model. The added animation rig is illustr
 
 ## Movement study
 
-- Select a muscle on the body or from the keyboard-accessible, searchable keypad.
+- The whole app is one screen with no page scrolling: muscle keys on top, the 3D body in the middle, controls below.
+- Select a muscle with the keys, by tapping the body, or by searching muscles and movements from the console (press / to focus it).
+- Info opens the muscle's entry (Muscle, Movement, Form) over the screen; ‹ › on the console switch movements.
 - Turn the view with the arrow pad (its centre button resets it), drag the model, or flip between Front and Back.
 - Choose a relevant exercise in the movement menu.
 - Play or pause; scrub; switch between 1×, 0.5×, and 0.25× speed.
