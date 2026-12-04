@@ -48,7 +48,7 @@ General technique references: [ACE Exercise Library](https://www.acefitness.org/
 - `dist/data.js`: exercise choices, muscle metadata, phase cues, common mistakes.
 - `dist/app.js`: explorer UI, rendering, camera controls, guided playback.
 
-Three.js 0.169.0 (minified build, GLTF loader and meshopt decoder) is vendored under `dist/vendor` (MIT license). Google Fonts provides DM Sans and Manrope with system-font fallbacks. No accounts or personal data are collected by the application; hosting is public at https://muscleatlas.alvaropaz.com.
+Three.js 0.169.0 (minified build, GLTF loader and meshopt decoder) is vendored under `dist/vendor` (MIT license). Google Fonts provides DM Sans and Manrope with system-font fallbacks. No accounts or personal data are collected by the application; hosting is public at https://muscleatlas.tnkoo.com.
 
 New movements: crunch, lying leg raise, seated Russian twist, pistol squat, split squat, and forward lunge. Reverse and side lunges remain available. Pistol and split squat demos show one side; users switch sides after a set.
 
