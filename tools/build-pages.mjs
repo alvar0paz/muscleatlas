@@ -42,10 +42,12 @@ const sortedMoves=()=>Object.keys(exercises).sort((a,b)=>exercises[a].name.local
 // ---------- HTML helpers ----------
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const list=(items,fn)=>items.map(fn).join('');
+// Display headlines size to their longest word (site.css reads --chars), so no word ever breaks.
+const fit=text=>` style="--chars:${Math.max(6,...String(text).replace(/<[^>]+>/g,' ').split(/\s+/).map(w=>w.length))}"`;
 const tags=ex=>`<ul class="tags">${list([ex.reps,ex.level,ex.equipment||'No equipment'],t=>`<li>${esc(t)}</li>`)}</ul>`;
 const LINKS=`<script type="application/json" id="atlas-links">${JSON.stringify(Object.fromEntries(muscles.map(m=>[m.id,musclePath(m.id)])))}</script>`;
 
-function page({path:p,title,description,body,stage=false}){
+function page({path:p,title,description,body,stage=false,share='/images/share/home.jpg'}){
  return `<!DOCTYPE html>
 ${GENERATED}
 <html lang="en">
@@ -60,6 +62,10 @@ ${GENERATED}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${SITE_URL}${p}">
+<meta property="og:image" content="${SITE_URL}${share}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f3efe8">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
@@ -102,9 +108,13 @@ ${stage?LINKS+'\n':''}</body>
 }
 
 // A figure the 3D viewer mounts into. Without JavaScript or WebGL, its caption still explains it.
-function stage({mode,muscle=null,supporting=[],back=false,motion=null,label}){
+function stage({mode,muscle=null,supporting=[],back=false,motion=null,label,callouts=[],poster}){
  const data=[`data-stage="${mode}"`,muscle?`data-muscle="${muscle}"`:'',supporting.length?`data-supporting="${supporting.join(',')}"`:'',back?'data-back':'',motion?`data-motion="${motion}" data-joint="${coaching[motion].joint}" data-camera="${coaching[motion].angle}"`:''].filter(Boolean).join(' ');
- return `<div class="stage" ${data} role="img" aria-label="${esc(label)}"><p class="stage-status">Loading the 3D model…</p></div>`;
+ // Callouts are the plate's leader-line labels; site.js places them once the model is up.
+ const notes=callouts.length?`<ol class="callouts" aria-hidden="true">${list(callouts,(id,n)=>`<li data-callout="${id}"${n?'':' class="main"'}>${esc(byId[id].name)}</li>`)}</ol>`:'';
+ // The poster is a still of the same view, shown until the live model is up (or instead of it).
+ const [w,h]=mode==='demo'?[1920,1080]:[1120,1400];
+ return `<div class="stage" ${data} role="img" aria-label="${esc(label)}"><img class="poster" src="${poster}" alt="" width="${w}" height="${h}" decoding="async"><p class="stage-status">Loading the 3D model…</p>${notes}</div>`;
 }
 const viewToggle=back=>`<div class="seg" role="group" aria-label="Side of the body"><button type="button" data-face="front" aria-pressed="${!back}">Front</button><button type="button" data-face="back" aria-pressed="${back}">Back</button></div>`;
 
@@ -112,16 +122,16 @@ const viewToggle=back=>`<div class="seg" role="group" aria-label="Side of the bo
 function home(){
  const column=(region,range)=>`<div class="index-col"><h3 class="label red">${REGIONS[region]} · ${range}</h3><ol class="index">${list(muscles.filter(m=>m.region===region),m=>`<li><a href="${musclePath(m.id)}"><span class="no">${plateNo(m)}</span><span class="nm"><span class="d">${esc(m.name)}</span><i>${esc(m.latin)}</i></span><span class="ct">${plural(movesFor(m).length,'movement')}</span></a></li>`)}</ol></div>`;
  const first=muscles[0];
- return page({path:'/',title:'Muscle Atlas · Your body, explained',description:`An atlas of ${muscles.length} muscle groups and ${Object.keys(exercises).length} bodyweight movements. Pick a muscle on a real anatomical model, then watch the movements that train it, step by step.`,stage:true,body:`
+ return page({path:'/',title:'Muscle Atlas · Your body, explained',share:'/images/share/home.jpg',description:`An atlas of ${muscles.length} muscle groups and ${Object.keys(exercises).length} bodyweight movements. Pick a muscle on a real anatomical model, then watch the movements that train it, step by step.`,stage:true,body:`
 <section class="wrap hero">
  <div class="hero-text">
   <p class="label red">${muscles.length} muscle groups · ${Object.keys(exercises).length} bodyweight movements</p>
-  <h1 class="d display">Your body,<br><span class="red">explained.</span></h1>
+  <h1 class="d display"${fit('Your body, explained.')}>Your body,<br><span class="red">explained.</span></h1>
   <p class="lede">Pick a muscle on a real anatomical model. See what it does, then watch the movements that train it, step by step.</p>
   <p class="actions"><a class="btn" href="${musclePath(first.id)}">Start with plate 01, ${esc(first.name.toLowerCase())}</a><a class="more" href="#plates">See all ${muscles.length} plates ↓</a></p>
  </div>
  <figure class="figure">
-  ${stage({mode:'explore',label:'Rotatable anatomical model. Tap a muscle to open its plate.'})}
+  ${stage({mode:'explore',poster:'/images/home.webp',label:'Rotatable anatomical model. Tap a muscle to open its plate.'})}
   <figcaption class="fig-foot">Tap a muscle to open its plate. Drag to turn the body.</figcaption>
  </figure>
 </section>
@@ -157,7 +167,7 @@ function plate(m){
    <p class="tip"><b>Tip ·</b> ${esc(ex.tip)}</p>
   </div>
  </article>`;};
- return page({path:musclePath(m.id),title:`${m.name} (${m.latin}) · Muscle Atlas`,description:`${m.desc} ${plural(moves.length,'bodyweight movement')} that train${moves.length===1?'s':''} it, with step-by-step 3D demonstrations.`,stage:true,body:`
+ return page({path:musclePath(m.id),title:`${m.name} (${m.latin}) · Muscle Atlas`,description:`${m.desc} ${plural(moves.length,'bodyweight movement')} that train${moves.length===1?'s':''} it, with step-by-step 3D demonstrations.`,stage:true,share:`/images/share/${muscleSlug(m.id)}.jpg`,body:`
 <div class="wrap crumbs">
  <p class="label muted">${REGIONS[m.region]} · ${musclePath(m.id)}</p>
  <p class="pager"><a href="${musclePath(prev.id)}" rel="prev">← ${plateNo(prev)} ${esc(prev.name)}</a><a href="${musclePath(next.id)}" rel="next">${plateNo(next)} ${esc(next.name)} →</a></p>
@@ -165,7 +175,7 @@ function plate(m){
 <section class="wrap hero plate-hero">
  <div class="hero-text">
   <p class="d plate-no red">Plate ${plateNo(m)} / ${muscles.length}</p>
-  <h1 class="d display">${esc(m.name)}</h1>
+  <h1 class="d display"${fit(m.name)}>${esc(m.name)}</h1>
   <p class="latin"><i>${esc(m.latin)}</i></p>
   <p class="lede">${esc(m.desc)}</p>
   <dl class="facts">
@@ -177,7 +187,7 @@ function plate(m){
  </div>
  <figure class="figure">
   <div class="fig-head"><span class="label">Fig. 1 · ${esc(m.name)}</span>${viewToggle(!!m.back)}</div>
-  ${stage({mode:'explore',muscle:m.id,supporting,back:!!m.back,label:`Anatomical model with the ${m.name.toLowerCase()} highlighted. Tap another muscle to open its plate.`})}
+  ${stage({mode:'explore',muscle:m.id,supporting,back:!!m.back,callouts:[m.id,...supporting],poster:`/images/plates/${muscleSlug(m.id)}.webp`,label:`Anatomical model with the ${m.name.toLowerCase()} highlighted. Tap another muscle to open its plate.`})}
   <figcaption class="fig-foot"><span class="key"><span class="sw sel"></span>${esc(m.name)}</span><span class="key"><span class="sw sup"></span>Supporting</span><span class="muted">Tap any muscle to open its plate.</span></figcaption>
  </figure>
 </section>
@@ -200,14 +210,14 @@ ${partners.length?`<section class="wrap section">
 function movement(k){
  const ex=exercises[k],coach=coaching[ex.motion],main=byId[ex.works[0]];
  const others=Object.keys(exercises).filter(o=>o!==k&&exercises[o].works[0]===ex.works[0]);
- return page({path:movePath(k),title:`${ex.name} · Muscle Atlas`,description:`${ex.intro} ${ex.reps}, ${ex.level.toLowerCase()}. Trains the ${ex.works.map(id=>byId[id].name.toLowerCase()).join(', ')}. Step-by-step 3D demonstration.`,stage:true,body:`
+ return page({path:movePath(k),title:`${ex.name} · Muscle Atlas`,description:`${ex.intro} ${ex.reps}, ${ex.level.toLowerCase()}. Trains the ${ex.works.map(id=>byId[id].name.toLowerCase()).join(', ')}. Step-by-step 3D demonstration.`,stage:true,share:`/images/share/movements-${moveSlug(k)}.jpg`,body:`
 <div class="wrap crumbs">
  <p class="label muted"><a href="/#movements">Movements</a> · ${movePath(k)}</p>
  <p class="pager"><a href="${musclePath(main.id)}">← Plate ${plateNo(main)} ${esc(main.name)}</a></p>
 </div>
 <section class="wrap move-hero">
  <div class="move-title">
-  <h1 class="d display">${esc(ex.name)}</h1>
+  <h1 class="d display"${fit(ex.name)}>${esc(ex.name)}</h1>
   <p class="lede">${esc(ex.intro)}</p>
   ${tags(ex)}
  </div>
@@ -216,7 +226,7 @@ function movement(k){
    <div class="seg" role="group" aria-label="Camera">${list([['side','Side'],['front','Front'],['angle','3/4']],([v,l])=>`<button type="button" data-view="${v}" aria-pressed="${v===coach.angle}">${l}</button>`)}</div>
    <button type="button" class="toggle" data-guides aria-pressed="true">Guides on</button>
   </div>
-  ${stage({mode:'demo',muscle:ex.works[0],supporting:ex.works.slice(1),motion:ex.motion,label:`Animated anatomical model performing the ${ex.name.toLowerCase()}.`})}
+  ${stage({mode:'demo',muscle:ex.works[0],supporting:ex.works.slice(1),motion:ex.motion,poster:`/images/movements/${moveSlug(k)}.webp`,label:`Animated anatomical model performing the ${ex.name.toLowerCase()}.`})}
   <div class="player-bar">
    <button type="button" class="play" data-play aria-label="Pause animation">Pause</button>
    <div class="seg phase-btns" role="group" aria-label="Jump to phase">${list(PHASES,(p,n)=>`<button type="button" data-phase="${n}">${n+1} · ${p}</button>`)}</div>
@@ -251,7 +261,7 @@ ${others.length?`<section class="wrap section">
 function about(){
  return page({path:'/about/',title:'How it works · Muscle Atlas',description:'How Muscle Atlas works, where its anatomical model comes from, and what its demonstrations can and cannot tell you.',body:`
 <section class="wrap prose">
- <h1 class="d display">How it works</h1>
+ <h1 class="d display"${fit('How it works')}>How it works</h1>
  <p class="lede">Each of the ${muscles.length} muscle groups has a plate: what the muscle does, the bodyweight movements that train it, and how to do them. Each movement has a page with an animated 3D demonstration you can pause, slow down, and study phase by phase.</p>
  <h2 class="d">Using the model</h2>
  <p>On a plate, drag the body to turn it and tap any muscle to open its plate. On a movement page, play or pause, jump to Setup, Move, Hold or Return, change the camera, slow it to 0.5× or 0.25×, and turn the joint guides on or off. Angle readouts describe the illustrated pose; they are not targets for you.</p>
@@ -267,7 +277,7 @@ function about(){
 function notFound(){
  return page({path:'/404.html',title:'Not found · Muscle Atlas',description:'This page is not in the atlas.',body:`
 <section class="wrap prose">
- <h1 class="d display">Not in the atlas</h1>
+ <h1 class="d display"${fit('Not in the atlas')}>Not in the atlas</h1>
  <p class="lede">That page does not exist. Every muscle has a plate in the <a href="/#plates">index</a>, and every movement is listed <a href="/#movements">A to Z</a>.</p>
 </section>`});
 }

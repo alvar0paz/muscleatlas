@@ -38,6 +38,8 @@ for(const [file,html] of Object.entries(out)){
   assert.ok(fs.existsSync(target(url)),`${file} links to ${url}, which does not exist`);
   links++;
  }
+ const share=html.match(/<meta property="og:image" content="https:\/\/[^/]+(\/[^"]+)">/);
+ assert.ok(share&&fs.existsSync(target(share[1])),`${file} has no share image: run npm run build:images`);
  const ids=new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]));
  for(const [,hash] of html.matchAll(/href="#([^"]+)"/g))assert.ok(ids.has(hash),`${file} links to missing #${hash}`);
 }

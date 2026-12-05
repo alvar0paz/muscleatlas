@@ -43,6 +43,34 @@ export function createViewer(el,{onPick,onView,onFrame}={}){
  const spineLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineDashedMaterial({color:0xc47b3f,dashSize:.06,gapSize:.04,depthTest:false,transparent:true,opacity:.65}));spineLine.renderOrder=8;guideGroup.add(spineLine);
  for(let i=0;i<3;i++){const dot=new THREE.Mesh(new THREE.SphereGeometry(.021,12,10),new THREE.MeshBasicMaterial({color:0x365d36,depthTest:false}));dot.renderOrder=9;guideGroup.add(dot);guideDots.push(dot);}
 
+ // Leader-line anchors: for each tracked muscle, the centre of its left and right halves in the
+ // standing pose, computed once. Each frame they are projected to the stage; the side further
+ // right on screen is used, and a raycast every few frames hides muscles facing away.
+ let tracked=[],anchors=new Map(),seen=new Map(),tick=0;
+ const projected=new THREE.Vector3(),toAnchor=new THREE.Vector3();
+ function anchorsFor(id){
+  if(anchors.has(id))return anchors.get(id);
+  const sides=[[new THREE.Vector3(),0],[new THREE.Vector3(),0]],v=new THREE.Vector3();
+  for(const m of body.meshes.filter(x=>x.userData.muscle===id)){
+   const pos=m.geometry.getAttribute('position'),step=Math.max(1,Math.floor(pos.count/600));
+   m.updateMatrixWorld(true);
+   for(let i=0;i<pos.count;i+=step){v.fromBufferAttribute(pos,i);m.applyBoneTransform(i,v).applyMatrix4(m.matrixWorld);const s=sides[v.x<0?0:1];s[0].add(v);s[1]++;}
+  }
+  const out=sides.filter(([,n])=>n).map(([sum,n])=>sum.divideScalar(n));
+  anchors.set(id,out);return out;
+ }
+ function labelPositions(){
+  if(demo()||!tracked.length)return null;
+  const w=el.clientWidth,h=el.clientHeight,check=tick++%6===0;
+  return tracked.map(id=>{
+   let best=null;
+   for(const a of anchorsFor(id)){projected.copy(a).project(camera);const x=(projected.x+1)/2*w,y=(1-projected.y)/2*h;if(!best||x>best.x)best={id,x,y,point:a};}
+   if(!best)return {id,visible:false};
+   if(check){toAnchor.copy(best.point).sub(camera.position).normalize();raycaster.set(camera.position,toAnchor);seen.set(id,body.pick(raycaster)===id);}
+   return {id,x:best.x,y:best.y,visible:!!seen.get(id)};
+  });
+ }
+
  let body=null,highlight=null,motion=null,joint='elbow',angle=.08,desiredAngle=.08,elevation=0,zoom=1,shift=0,targetShift=0,raf=0,last=performance.now();
  const target=new THREE.Vector3(),cam=new THREE.Vector3();
  const v={playing:true,speed:1,progress:0,guides:true};
@@ -83,7 +111,9 @@ export function createViewer(el,{onPick,onView,onFrame}={}){
  }
 
  function frame(now){
-  raf=requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;
+  raf=requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;draw(dt);
+ }
+ function draw(dt){
   if(demo()&&v.playing)v.progress+=dt*v.speed/(HOLDS.includes(motion)?8:6.8);
   angle+=(desiredAngle-angle)*Math.min(1,dt*8);
   const floorDemo=demo()&&!UPRIGHT.includes(motion);
@@ -93,7 +123,7 @@ export function createViewer(el,{onPick,onView,onFrame}={}){
   const narrow=Math.max(1,.70/camera.aspect);
   const dist=(seated?6.4:detail?(['calf','toeraise'].includes(motion)?3.6:4.5):floorDemo?Math.max(4.2,(['birddog','pulldown'].includes(motion)?8.6:6.8)/camera.aspect):7.7)*(floorDemo?1:narrow)*zoom;
   cam.set(Math.sin(angle)*dist,centerY+((demo()?.12:.19)+elevation)*dist,Math.cos(angle)*dist);camera.position.copy(cam);camera.lookAt(target);
-  onFrame?.({dt,progress:v.progress,state:demo()?cycle(v.progress,motion):null,jointText,seated,detail});
+  onFrame?.({dt,progress:v.progress,state:demo()?cycle(v.progress,motion):null,jointText,seated,detail,labels:labelPositions()});
   if(targetShift!==shift){shift+=(targetShift-shift)*Math.min(1,dt*9);if(Math.abs(targetShift-shift)<.3)shift=targetShift;applyShift();}
   pickHover();renderer.render(scene,camera);
  }
@@ -103,12 +133,16 @@ export function createViewer(el,{onPick,onView,onFrame}={}){
   // Resolves once the body model has loaded and the loop is running.
   ready:(async()=>{
    body=await createBody(scene);body.update(pose());if(highlight)body.highlight(...highlight);
-   observer.observe(el);resize();bindPointer();camera.position.set(0,3.3,8);raf=requestAnimationFrame(frame);return v;
+   observer.observe(el);resize();bindPointer();camera.position.set(0,3.3,8);
+   // Start at the view chosen before loading (a back-facing plate starts from the back), matching its poster.
+   angle=desiredAngle;raf=requestAnimationFrame(frame);return v;
   })(),
   get loaded(){return body!==null;},
   get facingBack(){return Math.cos(desiredAngle)<0;},
   get demo(){return demo();},
   highlight(id,supporting=[]){highlight=[id,supporting];body?.highlight(id,supporting);},
+  // Muscles whose screen positions onFrame reports as `labels` while the body stands (not in a demo).
+  track(ids){tracked=[...ids];seen=new Map();tick=0;},
   // Turn to a rotation in radians (0 front, PI back), or by a step; tilt adds to the elevation.
   turnTo(a){desiredAngle=a;turned();},
   turnBy(d){desiredAngle+=d;turned();},
@@ -117,6 +151,8 @@ export function createViewer(el,{onPick,onView,onFrame}={}){
   reset(){desiredAngle=0;elevation=0;zoom=1;turned();},
   setCamera(view){desiredAngle=CAMERA_ANGLES[view];elevation=0;turned();},
   setShift(px){targetShift=px;},
+  // Render the current view at once, with the camera already at its target, and return the image.
+  snapshot(type='image/webp',quality=.86){angle=desiredAngle;draw(0);return renderer.domElement.toDataURL(type,quality);},
   // Start the demonstration of a motion, or pass null to return to the standing body.
   setMotion(next,{joint:j='elbow',camera:view,back=false}={}){
    motion=next;joint=j;v.progress=0;elevation=0;zoom=1;

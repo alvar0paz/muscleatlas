@@ -1,12 +1,27 @@
 # Muscle Atlas
 
-An interactive 3D muscle explorer with 16 selectable muscle groups and 22 bodyweight movement demonstrations (a sturdy chair for the biceps variations).
+An atlas of 16 muscle groups and 22 bodyweight movements, built around an interactive 3D anatomical model (a sturdy chair for the biceps variations). Each muscle has a plate and each movement has its own page with a 3D demonstration. The original single-screen explorer remains at `/explore/`.
 
 ## Preview and checks
 
 Run `python3 -m http.server 4173 --directory dist`, then open http://localhost:4173.
 
-Run `npm test` (or `node tests/model.test.mjs`) for model, kinematics, contact, transition, and coaching checks. The app is static and requires no build.
+Run `npm test` for the model, kinematics, contact, transition and coaching checks (`tests/model.test.mjs`) and the page checks (`tests/pages.test.mjs`). The host publishes `dist/` as it is, so generated files are committed:
+
+- `npm run build:pages` writes the pages from `dist/data.js`. Run it after changing the data or `tools/build-pages.mjs`. The page test fails when the committed pages are out of date.
+- `npm run build:images` renders the figure posters and share cards in headless Chrome (`tools/capture-images.mjs`). Run it after changing the model, the rig or the poses.
+
+## Site
+
+| Address | Page |
+| --- | --- |
+| `/` | Home: the model, the index of plates, movements A to Z |
+| `/chest/`, `/upper-back/`, … | A plate per muscle: description, its movements, form, related muscles |
+| `/movements/knee-push-up/`, … | A page per movement: the 3D player, phases, steps, muscles worked |
+| `/about/` | How it works, limits, model credits and downloads |
+| `/explore/` | The original single-screen explorer |
+
+Pages are plain HTML with all their text, so they read without JavaScript. `dist/site.js` mounts the 3D viewer into each figure: on plates the body turns, tapping a muscle opens its plate, and leader lines name the highlighted muscles; on movement pages it is the player. Each figure shows a still poster until the model loads, and keeps it if WebGL is unavailable. The look ("Specimen": bone ground, warm ink, muscle red, Big Shoulders Display and Instrument Sans) is in `dist/site.css` and is independent of other sites.
 
 ## Anatomy
 
@@ -46,9 +61,13 @@ General technique references: [ACE Exercise Library](https://www.acefitness.org/
 - `tools/build-body.mjs`: bakes `dist/assets/body.glb` from the source model.
 - `dist/motion.js`: trajectories, timing, fixed-length inverse kinematics, joint angles.
 - `dist/data.js`: exercise choices, muscle metadata, phase cues, common mistakes.
-- `dist/app.js`: explorer UI, rendering, camera controls, guided playback.
+- `dist/viewer.js`: the 3D stage: renderer, lights, body, camera, picking, demo playback, joint guides, label anchors and snapshots.
+- `dist/app.js`: the `/explore/` screen's interface, driving the viewer.
+- `dist/site.js`, `dist/site.css`: the generated pages' viewer mounting and look.
+- `tools/build-pages.mjs`: generates the pages, sitemap and robots file.
+- `tools/capture-images.mjs`, `tools/capture.html`: render `dist/images/`.
 
-Three.js 0.169.0 (minified build, GLTF loader and meshopt decoder) is vendored under `dist/vendor` (MIT license). Google Fonts provides DM Sans and Manrope with system-font fallbacks. No accounts or personal data are collected by the application; hosting is public at https://muscleatlas.tnkoo.com.
+Three.js 0.169.0 (minified build, GLTF loader and meshopt decoder) is vendored under `dist/vendor` (MIT license). Google Fonts provides Big Shoulders Display and Instrument Sans for the site, and DM Sans and Manrope for the explorer, with system-font fallbacks. No accounts or personal data are collected by the application; hosting is public at https://muscleatlas.tnkoo.com.
 
 New movements: crunch, lying leg raise, seated Russian twist, pistol squat, split squat, and forward lunge. Reverse and side lunges remain available. Pistol and split squat demos show one side; users switch sides after a set.
 
