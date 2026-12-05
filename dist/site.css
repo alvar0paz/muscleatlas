@@ -74,7 +74,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* Hero: text beside the figure */
 .hero{display:flex;flex-wrap:wrap;gap:40px 48px;align-items:stretch;padding-block:40px 72px}
-.hero-text{flex:1.2 1 440px;min-width:0;display:flex;flex-direction:column;gap:20px;justify-content:flex-end;container-type:inline-size}
+.hero-text{flex:1.2 1 440px;min-width:0;display:flex;flex-direction:column;gap:20px;justify-content:flex-start;container-type:inline-size}
 .plate-no{font-size:32px}
 .latin{font-size:20px;color:var(--muted)}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;border-top:2px solid var(--ink);padding-top:16px}
