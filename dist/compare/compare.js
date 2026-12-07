@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import * as original from '../anatomy.js';
-import * as revised from '../anatomy-study.js?study=forefoot-1';
-import { mountRestBody, footRegion, footStudyGeometry } from './rest-body.js?study=forefoot-1';
+import * as revised from '../anatomy-study.js?study=ligament-1';
+import { mountRestBody, footRegion, footStudyGeometry } from './rest-body.js?study=ligament-1';
 
 const $ = (selector) => document.querySelector(selector);
 const stage = $('#stage');
@@ -9,7 +9,9 @@ const slider = $('#angle');
 const status = $('.status');
 const study = document.body.dataset.study;
 const halluxStudy = study === 'forefoot';
-const footStudy = study === 'foot' || halluxStudy;
+const ligamentStudy = study === 'sesamoid-ligament';
+const regionalFootStudy = halluxStudy || ligamentStudy;
+const footStudy = study === 'foot' || regionalFootStudy;
 const tiltLimits = footStudy ? [-1.52, 1.41] : [-.7, .85];
 const capture = new URLSearchParams(location.search).has('capture');
 document.documentElement.classList.toggle('capture', capture);
@@ -40,6 +42,8 @@ const views = {
   arch:     { at: [.203, .132, .096], height: .41, width: .29, length: .54, tilt: .11, angle: 286, cutX: footRegion.medialX },
   heel:     { at: [.141, .164, -.058], height: .39, width: .25, tilt: .05, angle: 207, cutX: footRegion.medialX },
   dorsum:   { at: [.211, .103, .126], height: .46, width: .26, length: .49, tilt: .99, angle: 22, cutX: footRegion.medialX },
+  attachments: { at: [.1882, .0244, .19725], height: .049, width: .050, tilt: -1.15, angle: 18, cutX: footRegion.medialX },
+  groove:   { at: [.1882, .0244, .19725], height: .067, width: .066, tilt: .25, angle: 345, cutX: footRegion.medialX },
   joint:    { at: [.190, .040, .207], height: .131, width: .126, tilt: -1.31, angle: 18, cutX: footRegion.medialX },
   forefoot: { at: [.233, .050, .210], height: .268, width: .238, tilt: -1.22, angle: 26, cutX: footRegion.medialX },
   'big-toe':{ at: [.194, .035, .220], height: .214, width: .164, tilt: -1.32, angle: 10, cutX: footRegion.medialX },
@@ -52,6 +56,7 @@ let region = study && regionButtons.some(button => button.dataset.region === lin
 let degrees = views[region].angle ?? (study === 'face' ? 12 : 0);
 let tilt = views[region].tilt;
 let renderer;
+let setTissueDepth;
 let panels = [];
 let loaded = false;
 let playing = false;
@@ -190,10 +195,11 @@ function setAngle(value) {
   render();
 }
 
-function setRegion(value) {
+function setRegion(value, depth) {
   if (!Object.hasOwn(views, value)) return;
   region = value;
   tilt = views[value].tilt;
+  if (ligamentStudy && setTissueDepth) setTissueDepth(depth ?? defaultDepth(value));
   for (const button of regionButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.region === value));
   }
@@ -234,40 +240,69 @@ function resize() {
 
 // These rest-pose assets contain exactly the same regional cut. Filter both
 // scenes together so each camera always sees the same dissection depth.
+function defaultDepth(view) {
+  if (ligamentStudy && view === 'attachments') return 'pair';
+  if (ligamentStudy && view === 'groove') return 'tendon';
+  if (ligamentStudy && view === 'sole') return 'all';
+  return 'bone';
+}
+
+function setLayerParam(url) {
+  const depth = $('#tissue-depth').value;
+  if (depth === defaultDepth(region)) url.searchParams.delete('layers');
+  else url.searchParams.set('layers', depth);
+}
+
 function initHalluxLayers() {
   const layers = $('#tissue-depth');
-  const highlight = $('#highlight-sesamoids');
-  const sesamoids = panels[1].scene.getObjectByName('hallux-sesamoids');
-  const boneColor = sesamoids.material.color.clone();
+  const highlight = $('.forefoot-layers input');
+  const marked = panels[1].scene.getObjectByName(ligamentStudy ? 'intersesamoid-ligament' : 'hallux-sesamoids');
+  const tissueColor = marked.material.color.clone();
+  const pair = new Set(['hallux-sesamoids', 'intersesamoid-ligament']);
   const bones = new Set(['skeleton', 'hallux-metatarsals', 'hallux-phalanges', 'hallux-sesamoids']);
+  if (ligamentStudy) bones.add('intersesamoid-ligament');
   const superficial = new Set(['plantar-aponeurosis', 'ankle-retinaculum']);
-  function update() {
+  function updateLayers() {
     for (const panel of panels) {
       for (const mesh of panel.scene.children) {
         if (!mesh.isMesh || mesh === panel.floor) continue;
+        if (mesh.name === 'hallux-long-flexor') {
+          mesh.visible = layers.value === 'tendon';
+          continue;
+        }
         mesh.visible = layers.value === 'all' ||
-          (layers.value === 'deep' ? !superficial.has(mesh.name) : bones.has(mesh.name));
+          (layers.value === 'deep' && !superficial.has(mesh.name)) ||
+          (layers.value === 'bone' && bones.has(mesh.name)) ||
+          ((layers.value === 'pair' || layers.value === 'tendon') && pair.has(mesh.name));
       }
       panel.shadow.needsUpdate = true;
     }
-    sesamoids.material.color.copy(boneColor);
-    if (highlight.checked) sesamoids.material.color.setHex(0xd39436);
+    render();
+  }
+  function updateHighlight() {
+    marked.material.color.copy(tissueColor);
+    if (highlight.checked) marked.material.color.setHex(0xd39436);
     render();
   }
   const linkedDepth = new URLSearchParams(location.search).get('layers');
-  if (Array.from(layers.options).some(option => option.value === linkedDepth)) {
-    layers.value = linkedDepth;
-  }
+  const choices = Array.from(layers.options, option => option.value);
+  layers.value = choices.includes(linkedDepth) ? linkedDepth : defaultDepth(region);
+  setTissueDepth = depth => {
+    if (choices.includes(depth) && layers.value !== depth) {
+      layers.value = depth;
+      updateLayers();
+    }
+  };
   layers.disabled = highlight.disabled = false;
   layers.addEventListener('change', () => {
     const url = new URL(location.href);
-    if (layers.value === 'bone') url.searchParams.delete('layers');
-    else url.searchParams.set('layers', layers.value);
+    setLayerParam(url);
     history.replaceState(null, '', url);
-    update();
+    updateLayers();
   });
-  highlight.addEventListener('change', update);
-  update();
+  highlight.addEventListener('change', updateHighlight);
+  updateLayers();
+  updateHighlight();
 }
 
 async function start() {
@@ -283,20 +318,26 @@ async function start() {
   stage.append(renderer.domElement);
   panels = [makePanel(environment), makePanel(environment)];
   let pair;
-  if (halluxStudy) {
-    pair = [[revised, 'foot-study-v14.glb'], [revised, 'foot-study.glb?study=forefoot-1']];
+  if (ligamentStudy) {
+    pair = [[revised, 'foot-study-v15.glb'], [revised, 'foot-study.glb?study=ligament-1']];
+  } else if (halluxStudy) {
+    pair = [[revised, 'foot-study-v14.glb'], [revised, 'foot-study-v15.glb']];
   } else {
     const reference = study
       ? [await import('./face/previous-materials.js'), 'body-study-v10.glb']
       : [original, 'body.glb'];
-    pair = [reference, [revised, 'body-study.glb?study=forefoot-1']];
+    pair = [reference, [revised, 'body-study.glb?study=ligament-1']];
   }
   await Promise.all(pair.map(async ([anatomy, file], i) => {
     const asset = await revised.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
-    const extract = footStudy && !halluxStudy ? footStudyGeometry : undefined;
+    const extract = footStudy && !regionalFootStudy ? footStudyGeometry : undefined;
     mountRestBody(panels[i].scene, asset, anatomy, extract);
   }));
-  if (halluxStudy) initHalluxLayers();
+  if (ligamentStudy) {
+    const { mountHalluxFlexor } = await import('./hallux-flexor.js?study=ligament-1');
+    for (const panel of panels) mountHalluxFlexor(panel.scene);
+  }
+  if (regionalFootStudy) initHalluxLayers();
   const layerControl = $('#show-fascia');
   if (layerControl) {
     const updated = panels[1];
@@ -311,7 +352,7 @@ async function start() {
       });
     }
   }
-  setRegion(region);
+  setRegion(region, $('#tissue-depth')?.value);
   setAngle(degrees);
   loaded = true;
   resize();
@@ -333,14 +374,19 @@ ready.catch((error) => {
 for (const button of regionButtons) {
   button.addEventListener('click', () => {
     setRegion(button.dataset.region);
-    if (study) history.replaceState(null, '', '#' + region);
+    if (study) {
+      const url = new URL(location.href);
+      url.hash = region;
+      if (ligamentStudy) setLayerParam(url);
+      history.replaceState(null, '', url);
+    }
   });
 }
 if (study) window.addEventListener('hashchange', () => {
   const preset = location.hash.slice(1) || regionButtons[0].dataset.region;
   if (regionButtons.some(button => button.dataset.region === preset)) {
     setPlaying(false);
-    setRegion(preset);
+    setRegion(preset, new URLSearchParams(location.search).get('layers') ?? undefined);
   }
 });
 $('#play').addEventListener('click', () => setPlaying(!playing));

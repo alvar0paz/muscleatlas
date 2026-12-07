@@ -1,6 +1,7 @@
 import {handCoordinates, prepareHandFibers, finishHandFibers, handColor, handRoughness, pulleyVertex, pulleySurface, pulleyRelief} from './hand-tissue.js';
 import {prepareFoot,finishFoot,footColor,footRoughness,fasciaVarying,fasciaSurface,fasciaNormal} from './foot-tissue.js';
 import {facialCoordinates, facialSurface} from './face-fiber-shader.js';
+import {intersesamoidMaterial} from './intersesamoid-material.js';
 import {prepareJointSurface} from './hallux-surface.js';
 import {createEyeMaterial} from './eye-study.js';
 import * as T from './vendor/three.module.min.js';
@@ -84,6 +85,7 @@ const surfaceTissues={
  'lid-margin':{color:0xb07068,roughness:.37},
  'flexor-pulleys':{color:0xc3a48d,roughness:.46},
  'ankle-retinaculum':{color:0xcdb6a2,roughness:.46},
+ 'intersesamoid-ligament':{color:0xd4bfa4,roughness:.42},
  'plantar-aponeurosis':{color:0xd0bbaa,roughness:.43}
 };
 const unselectableMuscles=new Set(['other-muscle','face-muscle','hand-muscle','foot-muscle']);
@@ -105,6 +107,7 @@ reflectedLight.indirectDiffuse *= atlasAO;
 function surfaceMaterial(id,source){
  if(id==='cornea'||id==='sclera')return createEyeMaterial(id,source,tissueOcclusion);
  const {color,roughness}=surfaceTissues[id];
+ if(id==='intersesamoid-ligament')return intersesamoidMaterial(color,roughness,tissueOcclusion);
  const fascia=id==='plantar-aponeurosis';
  const jointBone=id.startsWith('hallux-');
  const parameters={color,roughness,vertexColors:true,side:T.DoubleSide};
@@ -234,7 +237,7 @@ export function createDisplayMaterial(source) {
  return surfaceTissues[id] ? surfaceMaterial(id,source) : muscleMaterial(id, source.matrixWorld);
 }
 export async function createBody(scene,source=null){
- const asset=source||await bodyLoader().loadAsync(new URL('./assets/body-study.glb?study=forefoot-1',import.meta.url).href);
+ const asset=source||await bodyLoader().loadAsync(new URL('./assets/body-study.glb?study=ligament-1',import.meta.url).href);
  asset.scene.updateMatrixWorld(true);
  const root=new T.Group();scene.add(root);const bones=[],specs=rigBones(),index={},meshes=[],occluders=[],proxies=[],pickers=[];
  for(const sp of specs){index[sp.name]=bones.length;const o=new T.Bone();o.name=sp.name;o.matrixAutoUpdate=false;o.matrix.copy(frame(sp.a,sp.b));root.add(o);bones.push(o);}

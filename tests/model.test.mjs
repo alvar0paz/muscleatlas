@@ -79,7 +79,7 @@ const studyAsset = await studyRenderer.bodyLoader().parseAsync(
   studyBytes.buffer.slice(studyBytes.byteOffset, studyBytes.byteOffset + studyBytes.byteLength), ''
 );
 const study = await studyRenderer.createBody(new THREE.Scene(), studyAsset);
-assert.equal(study.structureCount, 638, 'The study should include all 634 base structures and four hallux sesamoids');
+assert.equal(study.structureCount, 640, 'Expected 634 base structures, four hallux sesamoids, and two intersesamoid ligaments');
 const studyGroups = new Set(study.occluders.map(mesh => mesh.name));
 for (const name of ['face-muscle', 'cornea', 'sclera', 'tooth', 'cartilage', 'hand-muscle', 'foot-muscle']) {
   assert.ok(studyGroups.has(name), 'Missing study tissue group: ' + name);
@@ -261,6 +261,64 @@ for (const side of [-1,1]) {
   assert.ok(samples>30 && nearContact>5,'Both foot joints should have close articular contact');
 }
 console.log('PASS: separate hallux bones, articular patches and close joint contact in both feet.');
+
+// A floating band and a band crossing the articular facets can both look
+// attached from the plantar view. Check the actual terminal rings from the
+// baked mesh against the inward-facing cortical wall at each end.
+const ligament=restScene.getObjectByName('intersesamoid-ligament');
+assert.deepEqual(componentsBySide(ligament,sesamoidRegion,undefined,true),[1,1]);
+const ligUV=ligament.geometry.attributes.uv;
+const ligP=ligament.geometry.attributes.position;
+const insertions=[0,0,0,0];
+const probe=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(),0,.0012);
+const outward=new THREE.Vector3();
+for(let i=0;i<ligUV.count;i++){
+  const u=ligUV.getX(i),v=ligUV.getY(i);
+  if((u>.001 && u<.999)||v<.2||v>.8)continue;
+  ligament.localToWorld(probe.ray.origin.fromBufferAttribute(ligP,i));
+  const side=Math.sign(probe.ray.origin.x),end=u>.5?1:0;
+  outward.set(.933*side,0,-.359).multiplyScalar(end?-1:1).normalize();
+  probe.ray.direction.copy(outward);
+  const hit=probe.intersectObject(sesamoids,false)[0];
+  assert.ok(hit && hit.face.normal.clone().transformDirection(sesamoids.matrixWorld).dot(outward)>0,
+    'Ligament endpoint must sit just inside a facing sesamoid wall');
+  assert.ok(sesamoids.geometry.attributes.color.getZ(hit.face.a)<.01,
+    'Ligament footprint must meet cortex outside the articular facet');
+  insertions[(side>0?2:0)+end]++;
+}
+assert.ok(insertions.every(count=>count>=3),'Missing ligament footprint samples');
+
+const {mountHalluxFlexor}=await import('../dist/compare/hallux-flexor.js');
+const previousFoot=fs.readFileSync(new URL('../dist/assets/foot-study-v15.glb',import.meta.url));
+const oldAsset=await studyRenderer.bodyLoader().parseAsync(previousFoot.buffer.slice(
+  previousFoot.byteOffset,previousFoot.byteOffset+previousFoot.byteLength),'');
+const oldScene=new THREE.Scene();
+mountRestBody(oldScene,oldAsset,studyRenderer);
+assert.equal(oldScene.getObjectByName('intersesamoid-ligament'),undefined);
+const flexor=mountHalluxFlexor(oldScene);
+const flexorSpan=new THREE.Box3(), flexorPoint=new THREE.Vector3();
+for(const i of flexor.geometry.index.array){
+  flexorSpan.expandByPoint(flexorPoint.fromBufferAttribute(flexor.geometry.attributes.position,i).applyMatrix4(flexor.matrix));
+}
+assert.ok(flexorSpan.max.y>.62 && flexorSpan.max.z>.28 && flexorSpan.min.y<.02 && flexorSpan.min.x>0,
+  'The isolated long flexor should include its left toe insertion and lower-leg belly');
+oldScene.updateMatrixWorld(true);
+// Through the visible groove the long flexor should pass beneath the band,
+// which in turn must clear the plantar surface of the first metatarsal.
+let grooveSections=0;
+for(let x=.171; x<.206; x+=.0015) for(let z=.183; z<.214; z+=.0015){
+  plantarProbe.ray.origin.set(x,-.02,z);
+  const band=plantarProbe.intersectObject(ligament,false);
+  if(band.length<2)continue;
+  const head=plantarProbe.intersectObject(metatarsals,false)[0];
+  assert.ok(!head || head.point.y>=band.at(-1).point.y,'Ligament crosses first metatarsal');
+  const tendon=plantarProbe.intersectObject(flexor,false).at(-1);
+  if(!tendon)continue;
+  assert.ok(tendon.point.y<=band[0].point.y,'Ligament crosses the isolated long flexor');
+  if(head)grooveSections++;
+}
+assert.ok(grooveSections>10,'Missing sections through the tendon, ligament and metatarsal');
+console.log('PASS: bilateral cortical footprints and clear passage for the long flexor beneath the ligament.');
 
 // The original tint marked the palmar sheet and long distal tendons as
 // red muscle. Verify the connective-tissue channel in the shipped asset.

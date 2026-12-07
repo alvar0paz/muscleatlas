@@ -4,6 +4,7 @@
 // Retain the source anatomy, with extra precision in the head, hands and feet.
 // Bake skin weights, structure-relative tissue coordinates and lower-cost picking proxies offline.
 import fs from 'node:fs';
+import {buildIntersesamoidLigaments} from './intersesamoid-form.mjs';
 import {registerHallux} from './hallux-form.mjs';
 import {buildAnkleRetinacula} from './ankle-form.mjs';
 import {buildPlantarAponeuroses,fitDistalSoleus} from './foot-form.mjs';
@@ -414,7 +415,7 @@ for(const s of structures){
  // The low-poly reference bones have exact per-face cartilage boundaries.
  const simple=s.halluxGroup?I:simplifySurface(I,P,N,shade,fine?DETAIL_ERROR:BODY_ERROR,flags);
  const {index,out:[p,n,c]}=compact(simple,[{data:P,size:3,count:P.length/3},{data:N,size:3},{data:shade,size:3}]);
- if(s.bounds.min.y < .14)plantarLandmarks.push({...s,data:{P:p.data,I:index}});
+ if(s.bounds.min.y < .14)plantarLandmarks.push({...s,data:{P:p.data,I:index,colours:s.halluxGroup?c.data:undefined}});
  if((s.part==='hand' && s.tissue==='bone') || /flexor digitorum (superficialis|profundus)/i.test(s.name)){
   pulleyLandmarks.push({...s,data:{P:p.data,I:index}});
  }
@@ -441,6 +442,12 @@ for(const {side,data} of buildPlantarAponeuroses(plantarLandmarks)){
 
 for(const {side,data} of buildAnkleRetinacula(structures)){
  append(bucket('ankle-retinaculum'),data,'shin',side);
+ keptTris+=data.I.length/3;
+}
+
+for(const {side,name,data} of buildIntersesamoidLigaments(plantarLandmarks)){
+ const band=bucket('intersesamoid-ligament');
+ band.names.push(name);append(band,data,'foot',side);
  keptTris+=data.I.length/3;
 }
 

@@ -130,3 +130,10 @@ At load time the foot viewer excludes triangles beyond the leg or across the mid
 Open `/compare/forefoot/` to compare the v14 foot with the revised big toe and its paired sesamoids from the plantar side. The matched cameras show both versions from the same angle. Add `?layers=deep#joint` to see the toe flexors or `?layers=all#sole` to view the whole foot. Switch the highlight off to see the native shape and articular finish, or reveal muscles and tendons to follow the long flexor between the two bones. The whole-body study includes the revision on both sides. [Model credits and source revision](dist/assets/ATTRIBUTION.md)
 
 The regional GLBs retain the whole-body bake's decoded rest-pose triangles, normals, UVs and material masks. Running `npm run build:study` refreshes the whole-body and regional assets together. The file `dist/assets/foot-study-v14.glb` was extracted from the body study at commit `2b1659e`.
+
+
+### Intersesamoid ligament study
+
+Open `/compare/sesamoid-ligament/` to rotate the frozen v15 foot alongside the v16 foot. The opening view isolates the two sesamoids and their connecting ligament. The `#groove` view exposes the long big-toe flexor passing beneath the ligament. The `#joint` and `#sole` views return the surrounding bones and the whole foot, respectively. Both panes share one camera orientation, lighting setup and dissection depth.
+
+The whole-body study and compact left-foot asset include the new anatomy. The bake fits the attachment geometry independently in each foot. The long flexor in the comparison is extracted from each rendered model at its distal hallux insertion. The v15 reference is the published file from commit `c676147`. [Dissection and MRI references](dist/assets/ATTRIBUTION.md)
