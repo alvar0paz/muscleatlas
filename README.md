@@ -108,3 +108,11 @@ The offline simplifier preserves surface normals, occlusion and tissue masks whi
 Open `/compare/face/` to compare the saved v10 study with the latest face under matched cameras, studio lighting and exposure. Links ending in `#eye` and `#mouth` open the corresponding close-ups. The page opens paused. Drag either pane or use Auto-rotate to inspect the geometry from another angle.
 
 The reference GLB and its rest-pose materials are snapshots from commit `c8b0857`. The revised figure comes from the same Écorché source. The bake fits cornea and sclera together to the palpebral opening, rolls a narrow margin along each lid, and joins the paired oral muscle meshes at the midline while preserving the mouth opening. The central upper oral margin has a small sculpted projection. Named muscle groups drive the direction and scale of illustrative fibers. The corneal shader computes pupil and iris detail per pixel and lets the studio lights supply the reflections. The appearance is an authored anatomical study of the exposed tissues.
+
+### Hand anatomy study
+
+Open `/compare/hand/` to rotate the previous and revised left hands together. The palm, back, finger and wrist presets use identical camera and light settings for each pair. Open `/compare/hand/#fingers` to inspect the paths of the long finger tendons and the bands over them.
+
+Both hands receive the refinements. The reference reuses the v10 display asset, whose cropped hand geometry and tissue attributes match the pre-hand v12 study. The previous facial study is available at `/compare/face/`.
+
+The hand bake adds 16 A2 and A4 pulleys. It fits each arch to cross-sections of the corresponding phalanx and the finger flexors. Each named forearm muscle has its own tendon transition. The renderer gives tendons lengthwise fibers, finger pulleys transverse fibers and the palmar aponeurosis a fan-shaped fiber field. The [model credits](dist/assets/ATTRIBUTION.md) list the anatomical references.

@@ -132,3 +132,51 @@ const fiberClasses = new Set();
 for (let index = 0; index < colors.count; index++) fiberClasses.add(Math.round(colors.getZ(index) * 8));
 assert.deepEqual([...fiberClasses].sort(), [0,1,2,3,4,5,6,7]);
 console.log('PASS: facial tissue classes, lid margins and independent eye and muscle materials.');
+
+// Group the rendered triangles by shared vertices. The merged pulley mesh must
+// retain one separate band on each of the eight treated phalanges per hand.
+const pulleys = restScene.getObjectByName('flexor-pulleys');
+assert.ok(pulleys, 'Missing digital flexor pulleys');
+const positions = pulleys.geometry.getAttribute('position');
+const indices = pulleys.geometry.index.array;
+const parents = Array.from({length: positions.count}, (_, i) => i);
+function component(i) {
+  while (parents[i] !== i) {
+    parents[i] = parents[parents[i]];
+    i = parents[i];
+  }
+  return i;
+}
+for (let i = 0; i < indices.length; i += 3) {
+  const first = component(indices[i]);
+  parents[component(indices[i + 1])] = first;
+  parents[component(indices[i + 2])] = first;
+}
+const bandsBySide = [new Set(), new Set()];
+for (let i = 0; i < positions.count; i++) {
+  const p = pulleys.localToWorld(new THREE.Vector3().fromBufferAttribute(positions, i));
+  assert.ok(Math.abs(p.x) > .4 && Math.abs(p.x) < .65 && p.y > 1.45 && p.y < 1.65,
+    'A pulley vertex lies outside the finger region');
+  bandsBySide[Number(p.x > 0)].add(component(i));
+}
+assert.deepEqual(bandsBySide.map(bands => bands.size), [8, 8]);
+assert.deepEqual([...bandsBySide[0]].filter(id => bandsBySide[1].has(id)), []);
+console.log('PASS: sixteen separate digital flexor pulleys, eight per hand.');
+
+// The original tint marked the palmar sheet and long distal tendons as
+// red muscle. Verify the connective-tissue channel in the shipped asset.
+const distalClasses = new Set();
+const point = new THREE.Vector3();
+for (const mesh of renderSources.filter(m => ['hand-muscle','other-muscle','forearms'].includes(m.userData.group))) {
+  const color = mesh.geometry.getAttribute('color');
+  const position = mesh.geometry.getAttribute('position');
+  for (let i = 0; i < color.count; i++) {
+    const handClass = Math.round(8 * color.getZ(i));
+    if (handClass !== 1 && handClass !== 8) continue;
+    mesh.localToWorld(point.fromBufferAttribute(position, i));
+    if (point.y >= 1.73) continue;
+    assert.ok(color.getY(i) > .98, 'Distal hand tendon classified as muscle');
+    distalClasses.add(handClass);
+  }
+}
+assert.deepEqual([...distalClasses].sort(), [1, 8], 'Missing distal tendons or palmar sheet');

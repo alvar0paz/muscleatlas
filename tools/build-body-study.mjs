@@ -4,6 +4,8 @@
 // Retain the source anatomy, with extra precision in the head, hands and feet.
 // Bake skin weights, structure-relative tissue coordinates and lower-cost picking proxies offline.
 import fs from 'node:fs';
+import {buildHandPulleys} from './hand-form.mjs';
+import {distalTendonMask} from './hand-material.mjs';
 import * as T from '../dist/vendor/three.module.min.js';
 import {GLTFLoader} from '../dist/vendor/GLTFLoader.js';
 import {MeshoptSimplifier,MeshoptEncoder} from 'meshoptimizer';
@@ -287,6 +289,21 @@ function facialFiberClass(name){
  return 0;
 }
 
+// Named hand structures identify the tissue response in the study shader.
+function handTissueClass(s) {
+ const n=s.name.toLowerCase();
+ if(s.tissue!=='muscle' || (s.part!=='hand' && s.part!=='fore' && s.part!=='arm'))return 0;
+ if(/flexor retinaculum.*wrist/.test(n))return 2;
+ if(/lumbrical/.test(n))return 3;
+ if(/dorsal interosse/.test(n))return 4;
+ if(/palmar interosse/.test(n))return 5;
+ if(/adductor pollicis/.test(n))return 7;
+ if(/flexor pollicis brevis|abductor pollicis brevis|opponens |digiti minimi.*hand/.test(n))return 6;
+ if(/palmaris longus/.test(n))return 8;
+ if(/flexor digitorum|extensor digitorum|extensor indicis|extensor digiti minimi|carpi|pollicis longus|extensor pollicis brevis/.test(n))return 1;
+ return 0;
+}
+
 // Derive two orthogonal tissue axes from each structure's own covariance; this keeps
 // a forearm tendon or hand muscle's detail oriented as it crosses the wrist.
 function localAxes(P){
@@ -357,6 +374,7 @@ function renderGroup(s){
 
 // Pass 2: cut, simplify and shade each structure, then file it under its exercise group.
 let keptTris=0;
+const pulleyLandmarks=[];
 for(const s of structures){
  let {P,N,C,I}=s.data,flags=[];
  // Open the anterior aponeurotic covering to expose the rectus abdominis.
@@ -371,16 +389,21 @@ for(const s of structures){
  // G: belly-to-tendon blend for muscle, normalized radius across the cornea for the eye.
  const shade=new Float32Array(C.length),ref=tissueRef[s.tissue],group=renderGroup(s);
  const size=s.bounds.getSize(new T.Vector3());
- const fiberClass=group==='face-muscle'?facialFiberClass(s.name):0;
+ const fiberClass=group==='face-muscle'?facialFiberClass(s.name):handTissueClass(s);
+ const handMask=group==='face-muscle'?null:distalTendonMask(s.name,fiberClass);
  for(let i=0;i<C.length;i+=3){
   const r=C[i],g=C[i+1],ao=Math.min(1,Math.max(C[i],C[i+1],C[i+2])/ref);
   shade[i]=.5+.5*Math.pow(ao,.85);shade[i+1]=s.tissue==='muscle'?T.MathUtils.clamp((g/Math.max(r,1e-4)-.14)/.62,0,1):1;
+  if(handMask)shade[i+1]=Math.max(shade[i+1],handMask(P[i],P[i+1],P[i+2]));
   shade[i+2]=fiberClass/8;
   if(group==='cornea')shade[i+1]=Math.min(1,Math.hypot(2*(P[i]-s.center.x)/size.x,2*(P[i+1]-s.center.y)/size.y));
  }
  if(s.ring==='lip')flags=['LockBorder'];
  const simple=simplifySurface(I,P,N,shade,fine?DETAIL_ERROR:BODY_ERROR,flags);
  const {index,out:[p,n,c]}=compact(simple,[{data:P,size:3,count:P.length/3},{data:N,size:3},{data:shade,size:3}]);
+ if((s.part==='hand' && s.tissue==='bone') || /flexor digitorum (superficialis|profundus)/i.test(s.name)){
+  pulleyLandmarks.push({...s,data:{P:p.data,I:index}});
+ }
  keptTris+=index.length/3;
  const b=bucket(group);
  b.names.push(s.name);append(b,{P:p.data,N:n.data,C:c.data,UV:tissueCoordinates(s,p.data),I:index},s.part,s.side);
@@ -389,6 +412,11 @@ for(const s of structures){
 // Derived margin geometry is tracked separately from the 634 source names.
 for(const {side,data} of lidMargins){
  append(bucket('lid-margin'),data,'head',side);
+ keptTris+=data.I.length/3;
+}
+
+for(const {side,data} of buildHandPulleys(pulleyLandmarks,localAxes)){
+ append(bucket('flexor-pulleys'),data,'hand',side);
  keptTris+=data.I.length/3;
 }
 

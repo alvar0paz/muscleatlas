@@ -90,3 +90,9 @@ The updated study bake preserves surface normals and tissue masks during simplif
 Histological sections and dissections informed the direction of the facial fibers and lid margins. [Human eyelid margins](https://pmc.ncbi.nlm.nih.gov/articles/PMC3077527/) · [Upper-lip musculature](https://pmc.ncbi.nlm.nih.gov/articles/PMC1231826/) · [Frontalis dissection](https://pmc.ncbi.nlm.nih.gov/articles/PMC8932476/)
 
 The iris texture was authored from features described in human-eye imaging. [Iris surface patterns](https://pmc.ncbi.nlm.nih.gov/articles/PMC4736923/)
+
+### Hand study
+
+The [hand comparison](../compare/hand/) shows the previous and revised left hands under matched lighting. Both hands in the revised model include new A2 and A4 pulley surfaces on the index, middle, ring and little fingers. Each arch is fitted to cross-sections of the specimen's phalanx and flexor tendons. Published dissections informed the placement, relative widths and outlines. The reconstructed bands are authored additions to the licensed Écorché model. [Pulley shape and variation](https://doi.org/10.1111/joa.14031) · [Flexor tendon and pulley landmarks](https://pubmed.ncbi.nlm.nih.gov/22365712/)
+
+The renderer distinguishes the tendinous extensions of named forearm muscles, the palmar aponeurosis and the intrinsic hand muscles. Fibers along the finger tendons and across the pulleys illustrate their different orientations. The hand model and rendering adaptation retain CC BY-SA 4.0. [Palmar aponeurosis dissection](https://pubmed.ncbi.nlm.nih.gov/19208432/) · [Transverse carpal ligament fiber measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC3324312/)

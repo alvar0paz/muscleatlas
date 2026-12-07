@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
 import * as original from '../anatomy.js';
-import * as revised from '../anatomy-study.js?study=face-1';
+import * as revised from '../anatomy-study.js?study=hand-1';
 import { mountRestBody } from './rest-body.js';
 
 const $ = (selector) => document.querySelector(selector);
 const stage = $('#stage');
 const slider = $('#angle');
 const status = $('.status');
-const faceStudy = document.body.dataset.study === 'face';
+const study = document.body.dataset.study;
 const capture = new URLSearchParams(location.search).has('capture');
 document.documentElement.classList.toggle('capture', capture);
 
@@ -22,13 +22,21 @@ const views = {
   mouth:    { at: [0, 3.071, .193], height: .173, width: .176, tilt: .012 },
   shoulder: { at: [.17, 2.66, .015], height: .83, width: .84, tilt: .035 },
   hands:    { at: [.542, 1.66, .12], height: .57, width: .37, tilt: .065, cutX: .405 },
+  // The source left hand lies at +X. At the wrist the flexors sit forward
+  // (+Z) and slightly medial to the extensors. Inspect both surfaces along
+  // that axis and frame the index and middle finger pulleys at higher scale.
+  palm:     { at: [.539, 1.648, .132], height: .455, width: .265, tilt: .18, angle: 350, cutX: .405 },
+  back:     { at: [.539, 1.648, .132], height: .455, width: .265, tilt: -.18, angle: 170, cutX: .405 },
+  fingers:  { at: [.574, 1.548, .157], height: .179, width: .155, tilt: .40, angle: 354, cutX: .405 },
+  wrist:    { at: [.512, 1.752, .093], height: .208, width: .222, tilt: .06, angle: 350, cutX: .405 },
   feet:     { at: [.205, .135, .092], height: .57, width: .54, tilt: .24, cutX: .025 },
 };
 const viewport = { width: 1, height: 1 };
-const faceRegions = ['face', 'eye', 'mouth'];
+const regionButtons = [...document.querySelectorAll('[data-region]')];
 const linkedRegion = location.hash.slice(1);
-let region = faceStudy ? (faceRegions.includes(linkedRegion) ? linkedRegion : 'face') : 'body';
-let degrees = faceStudy ? 12 : 0;
+let region = study && regionButtons.some(button => button.dataset.region === linkedRegion)
+  ? linkedRegion : regionButtons[0].dataset.region;
+let degrees = views[region].angle ?? (study === 'face' ? 12 : 0);
 let tilt = views[region].tilt;
 let renderer;
 let panels = [];
@@ -154,10 +162,16 @@ function setRegion(value) {
   if (!Object.hasOwn(views, value)) return;
   region = value;
   tilt = views[value].tilt;
-  for (const button of document.querySelectorAll('[data-region]')) {
+  for (const button of regionButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.region === value));
   }
-  render();
+  // Surface presets have a defined viewing direction; bring both panels back
+  // to it on selection. Other region presets preserve the current bearing.
+  if (views[value].angle !== undefined) {
+    setAngle(views[value].angle);
+  } else {
+    render();
+  }
 }
 
 function tick(time) {
@@ -198,10 +212,10 @@ async function start() {
   renderer.setScissorTest(true);
   stage.append(renderer.domElement);
   panels = [makePanel(environment), makePanel(environment)];
-  const reference = faceStudy
+  const reference = study
     ? [await import('./face/previous-materials.js'), 'body-study-v10.glb']
     : [original, 'body.glb'];
-  await Promise.all([reference, [revised, 'body-study.glb?study=face-1']].map(async ([anatomy, file], i) => {
+  await Promise.all([reference, [revised, 'body-study.glb?study=hand-1']].map(async ([anatomy, file], i) => {
     const asset = await revised.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
     mountRestBody(panels[i].scene, asset, anatomy);
   }));
@@ -213,28 +227,35 @@ async function start() {
   status.hidden = true;
   stage.classList.add('ready');
   for (const control of [slider, $('#play'), $('#reset')]) control.disabled = false;
-  setPlaying(!faceStudy && !capture && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  setPlaying(!study && !capture && !matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 const ready = start();
 window.atlasComparison = { ready, setPlaying, setRegion, setAngle };
 ready.catch((error) => {
   status.textContent = 'Showing a still image. Reload in a browser with WebGL to rotate the models.';
-  for (const button of document.querySelectorAll('[data-region]')) button.disabled = true;
+  for (const button of regionButtons) button.disabled = true;
   console.error('Muscle Atlas comparison', error);
 });
 
-for (const button of document.querySelectorAll('[data-region]')) {
+for (const button of regionButtons) {
   button.addEventListener('click', () => {
     setRegion(button.dataset.region);
-    if (faceStudy) history.replaceState(null, '', '#' + region);
+    if (study) history.replaceState(null, '', '#' + region);
   });
 }
+if (study) window.addEventListener('hashchange', () => {
+  const preset = location.hash.slice(1) || regionButtons[0].dataset.region;
+  if (regionButtons.some(button => button.dataset.region === preset)) {
+    setPlaying(false);
+    setRegion(preset);
+  }
+});
 $('#play').addEventListener('click', () => setPlaying(!playing));
 $('#reset').addEventListener('click', () => {
   setPlaying(false);
   tilt = views[region].tilt;
-  setAngle(0);
+  setAngle(views[region].angle ?? 0);
 });
 slider.addEventListener('input', () => { setPlaying(false); setAngle(Number(slider.value)); });
 
