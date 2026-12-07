@@ -4,6 +4,7 @@
 // Retain the source anatomy, with extra precision in the head, hands and feet.
 // Bake skin weights, structure-relative tissue coordinates and lower-cost picking proxies offline.
 import fs from 'node:fs';
+import {registerHallux} from './hallux-form.mjs';
 import {buildAnkleRetinacula} from './ankle-form.mjs';
 import {buildPlantarAponeuroses,fitDistalSoleus} from './foot-form.mjs';
 import {buildHandPulleys} from './hand-form.mjs';
@@ -270,6 +271,7 @@ function shapeUpperOralMargin(s) {
 }
 
 const sourceTris=structures.reduce((n,s)=>n+s.data.I.length/3,0);
+registerHallux(structures);
 const lidMargins=[];
 for(const side of [-1,1]){
  const soleus=structures.find(s=>s.side===side && /soleus/i.test(s.name));
@@ -369,6 +371,7 @@ function append(b,{P,N,C,UV,I},part,side){
 }
 
 function renderGroup(s){
+ if(s.halluxGroup)return s.halluxGroup;
  if(s.tissue==='eye')return /cornea/i.test(s.name)?'cornea':'sclera';
  if(s.tissue==='bone')return 'skeleton';
  if(s.tissue!=='muscle')return s.tissue;
@@ -404,11 +407,12 @@ for(const s of structures){
   shade[i]=.5+.5*Math.pow(ao,.85);shade[i+1]=s.tissue==='muscle'?T.MathUtils.clamp((g/Math.max(r,1e-4)-.14)/.62,0,1):1;
   if(handMask)shade[i+1]=Math.max(shade[i+1],handMask(P[i],P[i+1],P[i+2]));
   if(foot?.mask)shade[i+1]=Math.max(shade[i+1],foot.mask(P[i],P[i+1],P[i+2]));
-  shade[i+2]=foot ? foot.code/255 : fiberClass/8;
+  shade[i+2]=s.data.cartilage?.[i/3] ?? (foot ? foot.code/255 : fiberClass/8);
   if(group==='cornea')shade[i+1]=Math.min(1,Math.hypot(2*(P[i]-s.center.x)/size.x,2*(P[i+1]-s.center.y)/size.y));
  }
  if(s.ring==='lip')flags=['LockBorder'];
- const simple=simplifySurface(I,P,N,shade,fine?DETAIL_ERROR:BODY_ERROR,flags);
+ // The low-poly reference bones have exact per-face cartilage boundaries.
+ const simple=s.halluxGroup?I:simplifySurface(I,P,N,shade,fine?DETAIL_ERROR:BODY_ERROR,flags);
  const {index,out:[p,n,c]}=compact(simple,[{data:P,size:3,count:P.length/3},{data:N,size:3},{data:shade,size:3}]);
  if(s.bounds.min.y < .14)plantarLandmarks.push({...s,data:{P:p.data,I:index}});
  if((s.part==='hand' && s.tissue==='bone') || /flexor digitorum (superficialis|profundus)/i.test(s.name)){
@@ -420,7 +424,7 @@ for(const s of structures){
  b.names.push(s.name);append(b,{P:p.data,N:n.data,C:c.data,UV:uv,I:index},s.part,s.side);
 }
 
-// Derived margin geometry is tracked separately from the 634 source names.
+// Derived margin geometry is tracked separately from the named source structures.
 for(const {side,data} of lidMargins){
  append(bucket('lid-margin'),data,'head',side);
  keptTris+=data.I.length/3;
@@ -457,7 +461,7 @@ for(const [group,b] of buckets){
  addNode({group,pick:true},p.data,index,[['JOINTS_0',j.data,'VEC4'],['WEIGHTS_0',w.data,'VEC4']]);pickTris+=index.length/3;
  if(verbose)console.log(group.padEnd(14),String(b.I.length/3).padStart(7),'triangles',b.names.length,'structures');
 }
-doc.getRoot().getAsset().copyright='BodyParts3D (c) The Database Center for Life Science, CC BY 4.0; Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0; Écorché and Muscle Atlas adaptation: CC BY-SA 4.0';
+doc.getRoot().getAsset().copyright='BodyParts3D (c) The Database Center for Life Science, CC BY 4.0; BodyParts3D — The Database Center for Life Science, CC BY-SA 2.1 Japan (Z-Anatomy source); Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0; Écorché and Muscle Atlas adaptation: CC BY-SA 4.0';
 doc.getRoot().getAsset().generator='Muscle Atlas tools/build-body-study.mjs';
 await doc.transform(meshopt({encoder:MeshoptEncoder,level:'high',quantizePosition:16}));
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder});

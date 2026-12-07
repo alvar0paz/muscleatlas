@@ -79,7 +79,7 @@ const studyAsset = await studyRenderer.bodyLoader().parseAsync(
   studyBytes.buffer.slice(studyBytes.byteOffset, studyBytes.byteOffset + studyBytes.byteLength), ''
 );
 const study = await studyRenderer.createBody(new THREE.Scene(), studyAsset);
-assert.equal(study.structureCount, 634, 'The study should include every named source structure');
+assert.equal(study.structureCount, 638, 'The study should include all 634 base structures and four hallux sesamoids');
 const studyGroups = new Set(study.occluders.map(mesh => mesh.name));
 for (const name of ['face-muscle', 'cornea', 'sclera', 'tooth', 'cartilage', 'hand-muscle', 'foot-muscle']) {
   assert.ok(studyGroups.has(name), 'Missing study tissue group: ' + name);
@@ -147,7 +147,7 @@ console.log('PASS: facial tissue classes, lid margins and independent eye and mu
 // Check the topology of the shipped bake, after meshopt and its node
 // transforms. Restricting triangles to a UV region lets us inspect the
 // digital ends of the fascia separately from its continuous proximal sheet.
-function componentsBySide(mesh, insideRegion, includeVertex = () => true) {
+function componentsBySide(mesh, insideRegion, includeVertex = () => true, weldMaterialSeams = false) {
   assert.ok(mesh, 'Expected anatomical geometry');
   const positions = mesh.geometry.getAttribute('position');
   const indices = mesh.geometry.index.array;
@@ -155,9 +155,18 @@ function componentsBySide(mesh, insideRegion, includeVertex = () => true) {
   const sides = new Uint8Array(positions.count);
   const included = new Uint8Array(positions.count);
   const used = new Set();
+  const coincident = new Map();
   const point = new THREE.Vector3();
   for (let i=0; i<positions.count; i++) {
-    mesh.localToWorld(point.fromBufferAttribute(positions,i));
+    point.fromBufferAttribute(positions,i);
+    // The original Blender surfaces split vertices at cartilage/cortex boundaries.
+    if (weldMaterialSeams) {
+      const key = point.toArray().join(',');
+      const first = coincident.get(key);
+      if (first === undefined) coincident.set(key,i);
+      else parents[i] = first;
+    }
+    mesh.localToWorld(point);
     assert.ok(insideRegion(Math.abs(point.x),point.y,point.z), mesh.name + ' has a vertex outside its anatomical region');
     sides[i] = Number(point.x > 0);
     included[i] = Number(includeVertex(i));
@@ -215,6 +224,43 @@ const ankleRegion = (x,y,z) => x>.055 && x<.27 && y>.145 && y<.28 && z>-.09 && z
 const ankleBands = restScene.getObjectByName('ankle-retinaculum');
 assert.deepEqual(componentsBySide(ankleBands,ankleRegion),[1,1],'Expected one extensor band per ankle');
 console.log('PASS: connected plantar sheets, ten distal bundles and paired anterior ankle bands.');
+
+const sesamoids = restScene.getObjectByName('hallux-sesamoids');
+const metatarsals = restScene.getObjectByName('hallux-metatarsals');
+const halluxPhalanges = restScene.getObjectByName('hallux-phalanges');
+const sesamoidRegion = (x,y,z) => x>.12 && x<.25 && y>-.005 && y<.09 && z>.14 && z<.27;
+assert.deepEqual(componentsBySide(sesamoids,sesamoidRegion,undefined,true),[2,2],
+  'The study should have separate medial and lateral sesamoids beneath each first metatarsal');
+assert.deepEqual(componentsBySide(metatarsals,(x,y,z) => x>.07 && x<.27 && y>-.005 && y<.17 && z>-.02 && z<.28,undefined,true),[1,1]);
+assert.deepEqual(componentsBySide(halluxPhalanges,(x,y,z) => x>.12 && x<.31 && y>-.005 && y<.12 && z>.17 && z<.41,undefined,true),[2,2]);
+for (const boneMesh of [metatarsals,sesamoids,halluxPhalanges]) {
+  const color = boneMesh.geometry.getAttribute('color');
+  const surfaceTypes = new Set();
+  for (let i=0; i<color.count; i++) surfaceTypes.add(Math.round(color.getZ(i)));
+  assert.deepEqual([...surfaceTypes].sort(),[0,1],boneMesh.name + ' should retain both cortex and articular facets');
+  const shader = {...THREE.ShaderLib.standard,uniforms:{}};
+  boneMesh.material.onBeforeCompile(shader);
+  assert.ok(shader.uniforms.atlasArticularTint && shader.uniforms.jointRestMatrix);
+}
+// In v14 the long flexor and short flexor met the fused plantar head. Even
+// the separate source meshes can sink into each other at the cartilage caps.
+const plantarProbe=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,1,0),0,.2);
+for (const side of [-1,1]) {
+  let samples=0, nearContact=0;
+  for (let x=.15; x<.235; x+=.003) for (let z=.177; z<.240; z+=.003) {
+    plantarProbe.ray.origin.set(x*side,-.02,z);
+    const cap=plantarProbe.intersectObject(sesamoids,false).at(-1);
+    if (!cap) continue;
+    const head=plantarProbe.intersectObject(metatarsals,false)[0];
+    if (!head) continue;
+    const clearance=head.point.y-cap.point.y;
+    assert.ok(clearance>-.0004,'Sesamoid intersects the first metatarsal');
+    if (clearance<.001) nearContact++;
+    samples++;
+  }
+  assert.ok(samples>30 && nearContact>5,'Both foot joints should have close articular contact');
+}
+console.log('PASS: separate hallux bones, articular patches and close joint contact in both feet.');
 
 // The original tint marked the palmar sheet and long distal tendons as
 // red muscle. Verify the connective-tissue channel in the shipped asset.

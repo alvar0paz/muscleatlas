@@ -3,6 +3,9 @@
 import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from '../vendor/three.module.min.js';
 
 export const footRegion = {medialX:.025, upperY:1.12};
+export function footClipMask(point) {
+  return Number(point.x < footRegion.medialX) | (Number(point.y > footRegion.upperY) << 1);
+}
 
 // Keep triangles that can appear in any foot preset. Test each half-space
 // separately so triangles crossing the clip planes survive this coarse cut.
@@ -14,7 +17,7 @@ export function footStudyGeometry(mesh) {
   let common = 3, any = 0;
   for (let i = 0; i < positions.count; i++) {
     point.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld);
-    const code = Number(point.x < footRegion.medialX) | (Number(point.y > footRegion.upperY) << 1);
+    const code = footClipMask(point);
     outside[i] = code;
     common &= code;
     any |= code;

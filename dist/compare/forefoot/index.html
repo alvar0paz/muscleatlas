@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f1eb">
+  <title>Big toe joint study · Muscle Atlas</title>
+  <link rel="icon" href="../../favicon.svg">
+  <link rel="stylesheet" href="../compare.css?study=forefoot-1">
+</head>
+<body data-study="forefoot">
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="brand" href="../../"><span class="brand-mark"></span>Muscle Atlas</a>
+      <nav class="study-nav" aria-label="Other anatomy studies">
+        <a href="../">Whole body</a>
+        <a href="../face/">Face</a>
+        <a href="../hand/">Hand</a>
+        <a href="../foot/">Foot</a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="heading">
+      <h1>Big toe joint study</h1>
+      <p>Two sesamoid bones sit beneath the big toe joint. The medial one lies toward the inner edge of the foot and the lateral one toward the second toe. The gold highlight marks both on the revised foot.</p>
+    </div>
+    <div class="foot-inspection">
+      <nav class="regions" aria-label="Inspection region">
+        <button data-region="joint" aria-pressed="true">Big toe joint</button>
+        <button data-region="forefoot" aria-pressed="false">Ball of foot</button>
+        <button data-region="sole" aria-pressed="false">Whole foot</button>
+      </nav>
+      <div class="forefoot-layers">
+        <label class="layer-control">Layers
+          <select id="tissue-depth" aria-controls="stage" disabled>
+            <option value="bone">Bones</option>
+            <option value="deep">Bones, muscles &amp; tendons</option>
+            <option value="all">All tissues</option>
+          </select>
+        </label>
+        <label class="layer-control"><input id="highlight-sesamoids" type="checkbox" aria-controls="stage" checked disabled> Highlight sesamoids</label>
+      </div>
+    </div>
+    <section class="specimens" aria-label="Synchronized model viewer">
+      <div class="pane-titles"><h2>Previous · v14</h2><h2>Revised · v15</h2></div>
+      <div id="stage" tabindex="0" aria-label="Side-by-side models. Drag or use the left and right arrow keys to rotate. Use the up and down arrow keys to tilt.">
+        <img class="poster" src="./poster.webp?study=forefoot-1" alt="Plantar views of the previous and revised big toe joint. The two sesamoid bones are highlighted on the revised foot.">
+        <div class="divider"></div>
+        <p class="status" role="status">Loading both models…</p>
+        <noscript><style>.status[role="status"] { display: none; }</style><p class="status">Enable JavaScript to rotate the models.</p></noscript>
+      </div>
+      <div class="transport">
+        <button id="play" type="button" aria-pressed="false" disabled><span id="play-icon" aria-hidden="true"></span><span id="play-label">Auto-rotate</span></button>
+        <label class="angle-control"><span class="sr-only">Rotation angle</span><input id="angle" type="range" min="0" max="360" step="1" value="0" disabled></label>
+        <output id="bearing" for="angle" aria-live="off">000°</output>
+        <button id="reset" type="button" disabled>Reset view</button>
+      </div>
+    </section>
+    <footer><a href="../../assets/ATTRIBUTION.md">Anatomical model credits</a><span>BodyParts3D · Z-Anatomy</span></footer>
+  </main>
+  <script type="module" src="../compare.js?study=forefoot-1"></script>
+</body>
+</html>

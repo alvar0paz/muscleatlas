@@ -1,6 +1,7 @@
 import {handCoordinates, prepareHandFibers, finishHandFibers, handColor, handRoughness, pulleyVertex, pulleySurface, pulleyRelief} from './hand-tissue.js';
 import {prepareFoot,finishFoot,footColor,footRoughness,fasciaVarying,fasciaSurface,fasciaNormal} from './foot-tissue.js';
 import {facialCoordinates, facialSurface} from './face-fiber-shader.js';
+import {prepareJointSurface} from './hallux-surface.js';
 import {createEyeMaterial} from './eye-study.js';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
@@ -73,6 +74,9 @@ export const palette={
 };
 const surfaceTissues={
  skeleton:{color:palette.bone[0],roughness:.68},
+ 'hallux-metatarsals':{color:palette.bone[0],roughness:.68},
+ 'hallux-phalanges':{color:palette.bone[0],roughness:.68},
+ 'hallux-sesamoids':{color:palette.bone[0],roughness:.68},
  cartilage:{color:0xc9d2cd,roughness:.42},
  tooth:{color:0xe7dcc4,roughness:.29},
  sclera:{color:0xe1dcd1,roughness:.29},
@@ -102,10 +106,11 @@ function surfaceMaterial(id,source){
  if(id==='cornea'||id==='sclera')return createEyeMaterial(id,source,tissueOcclusion);
  const {color,roughness}=surfaceTissues[id];
  const fascia=id==='plantar-aponeurosis';
+ const jointBone=id.startsWith('hallux-');
  const parameters={color,roughness,vertexColors:true,side:T.DoubleSide};
  const material=fascia ? new T.MeshPhysicalMaterial({...parameters,anisotropy:.44,ior:1.4}) : new T.MeshStandardMaterial(parameters);
  const pulley=id==='flexor-pulleys' || id==='ankle-retinaculum';
- material.customProgramCacheKey=()=> fascia ? 'atlas-plantar-fascia-v1' : pulley ? 'atlas-annular-pulley-v2' : 'atlas-hard-tissue';
+ material.customProgramCacheKey=()=> fascia ? 'atlas-plantar-fascia-v1' : pulley ? 'atlas-annular-pulley-v2' : jointBone ? 'atlas-hallux-articulation' : 'atlas-hard-tissue';
  material.onBeforeCompile=shader=>{
   if(pulley){
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+pulleyVertex)
@@ -124,6 +129,13 @@ function surfaceMaterial(id,source){
   shader.fragmentShader=shader.fragmentShader
    .replace('#include <color_fragment>',fascia?fasciaSurface:pulley?pulleySurface:'')
    .replace('#include <aomap_fragment>',tissueOcclusion);
+  if(jointBone){
+   // The source mesh assigns different materials to the articular patch and cortex.
+   // Its blue attribute preserves that boundary independently of baked occlusion (R).
+   const facetTint=new T.Vector3().setFromColor(new T.Color(0xd4d8cc));
+   facetTint.divide(new T.Vector3().setFromColor(new T.Color(color)));
+   prepareJointSurface(shader,source.matrixWorld,facetTint);
+  }
  };
  return material;
 }
@@ -222,7 +234,7 @@ export function createDisplayMaterial(source) {
  return surfaceTissues[id] ? surfaceMaterial(id,source) : muscleMaterial(id, source.matrixWorld);
 }
 export async function createBody(scene,source=null){
- const asset=source||await bodyLoader().loadAsync(new URL('./assets/body-study.glb',import.meta.url).href);
+ const asset=source||await bodyLoader().loadAsync(new URL('./assets/body-study.glb?study=forefoot-1',import.meta.url).href);
  asset.scene.updateMatrixWorld(true);
  const root=new T.Group();scene.add(root);const bones=[],specs=rigBones(),index={},meshes=[],occluders=[],proxies=[],pickers=[];
  for(const sp of specs){index[sp.name]=bones.length;const o=new T.Bone();o.name=sp.name;o.matrixAutoUpdate=false;o.matrix.copy(frame(sp.a,sp.b));root.add(o);bones.push(o);}

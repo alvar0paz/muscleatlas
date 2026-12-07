@@ -124,3 +124,9 @@ Open `/compare/foot/` for matched views of the previous and revised left feet. T
 Both feet have a reconstructed central plantar aponeurosis with five digital slips and a superior extensor retinaculum fitted over the anterior ankle tendons. The study renderer uses fiber coordinates that follow the long tendons around the ankle and into their branches. The frozen v10 reference asset reproduces the visible foot of the preceding v13 hand study, including the clipped lower leg. The foot study uses the shared Three.js renderer and the same camera, clipping and lighting in both panes.
 
 At load time the foot viewer excludes triangles beyond the leg or across the midline. It reuses the original vertex attributes and keeps triangles crossing either clipping plane, so the foot surfaces retain their full resolution during rotation.
+
+### Big toe joint study
+
+Open `/compare/forefoot/` to compare the v14 foot with the revised big toe and its paired sesamoids from the plantar side. The matched cameras show both versions from the same angle. Add `?layers=deep#joint` to see the toe flexors or `?layers=all#sole` to view the whole foot. Switch the highlight off to see the native shape and articular finish, or reveal muscles and tendons to follow the long flexor between the two bones. The whole-body study includes the revision on both sides. [Model credits and source revision](dist/assets/ATTRIBUTION.md)
+
+The regional GLBs retain the whole-body bake's decoded rest-pose triangles, normals, UVs and material masks. Running `npm run build:study` refreshes the whole-body and regional assets together. The file `dist/assets/foot-study-v14.glb` was extracted from the body study at commit `2b1659e`.

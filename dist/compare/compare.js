@@ -1,14 +1,15 @@
 import * as T from '../vendor/three.module.min.js';
 import * as original from '../anatomy.js';
-import * as revised from '../anatomy-study.js?study=foot-1';
-import { mountRestBody, footRegion, footStudyGeometry } from './rest-body.js?study=foot-1';
+import * as revised from '../anatomy-study.js?study=forefoot-1';
+import { mountRestBody, footRegion, footStudyGeometry } from './rest-body.js?study=forefoot-1';
 
 const $ = (selector) => document.querySelector(selector);
 const stage = $('#stage');
 const slider = $('#angle');
 const status = $('.status');
 const study = document.body.dataset.study;
-const footStudy = study === 'foot';
+const halluxStudy = study === 'forefoot';
+const footStudy = study === 'foot' || halluxStudy;
 const tiltLimits = footStudy ? [-1.52, 1.41] : [-.7, .85];
 const capture = new URLSearchParams(location.search).has('capture');
 document.documentElement.classList.toggle('capture', capture);
@@ -39,6 +40,8 @@ const views = {
   arch:     { at: [.203, .132, .096], height: .41, width: .29, length: .54, tilt: .11, angle: 286, cutX: footRegion.medialX },
   heel:     { at: [.141, .164, -.058], height: .39, width: .25, tilt: .05, angle: 207, cutX: footRegion.medialX },
   dorsum:   { at: [.211, .103, .126], height: .46, width: .26, length: .49, tilt: .99, angle: 22, cutX: footRegion.medialX },
+  joint:    { at: [.190, .040, .207], height: .131, width: .126, tilt: -1.31, angle: 18, cutX: footRegion.medialX },
+  forefoot: { at: [.233, .050, .210], height: .268, width: .238, tilt: -1.22, angle: 26, cutX: footRegion.medialX },
   'big-toe':{ at: [.194, .035, .220], height: .214, width: .164, tilt: -1.32, angle: 10, cutX: footRegion.medialX },
 };
 const viewport = { width: 1, height: 1 };
@@ -229,6 +232,44 @@ function resize() {
   render();
 }
 
+// These rest-pose assets contain exactly the same regional cut. Filter both
+// scenes together so each camera always sees the same dissection depth.
+function initHalluxLayers() {
+  const layers = $('#tissue-depth');
+  const highlight = $('#highlight-sesamoids');
+  const sesamoids = panels[1].scene.getObjectByName('hallux-sesamoids');
+  const boneColor = sesamoids.material.color.clone();
+  const bones = new Set(['skeleton', 'hallux-metatarsals', 'hallux-phalanges', 'hallux-sesamoids']);
+  const superficial = new Set(['plantar-aponeurosis', 'ankle-retinaculum']);
+  function update() {
+    for (const panel of panels) {
+      for (const mesh of panel.scene.children) {
+        if (!mesh.isMesh || mesh === panel.floor) continue;
+        mesh.visible = layers.value === 'all' ||
+          (layers.value === 'deep' ? !superficial.has(mesh.name) : bones.has(mesh.name));
+      }
+      panel.shadow.needsUpdate = true;
+    }
+    sesamoids.material.color.copy(boneColor);
+    if (highlight.checked) sesamoids.material.color.setHex(0xd39436);
+    render();
+  }
+  const linkedDepth = new URLSearchParams(location.search).get('layers');
+  if (Array.from(layers.options).some(option => option.value === linkedDepth)) {
+    layers.value = linkedDepth;
+  }
+  layers.disabled = highlight.disabled = false;
+  layers.addEventListener('change', () => {
+    const url = new URL(location.href);
+    if (layers.value === 'bone') url.searchParams.delete('layers');
+    else url.searchParams.set('layers', layers.value);
+    history.replaceState(null, '', url);
+    update();
+  });
+  highlight.addEventListener('change', update);
+  update();
+}
+
 async function start() {
   renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -241,13 +282,21 @@ async function start() {
   renderer.setScissorTest(true);
   stage.append(renderer.domElement);
   panels = [makePanel(environment), makePanel(environment)];
-  const reference = study
-    ? [await import('./face/previous-materials.js'), 'body-study-v10.glb']
-    : [original, 'body.glb'];
-  await Promise.all([reference, [revised, 'body-study.glb?study=foot-1']].map(async ([anatomy, file], i) => {
+  let pair;
+  if (halluxStudy) {
+    pair = [[revised, 'foot-study-v14.glb'], [revised, 'foot-study.glb?study=forefoot-1']];
+  } else {
+    const reference = study
+      ? [await import('./face/previous-materials.js'), 'body-study-v10.glb']
+      : [original, 'body.glb'];
+    pair = [reference, [revised, 'body-study.glb?study=forefoot-1']];
+  }
+  await Promise.all(pair.map(async ([anatomy, file], i) => {
     const asset = await revised.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
-    mountRestBody(panels[i].scene, asset, anatomy, footStudy ? footStudyGeometry : undefined);
+    const extract = footStudy && !halluxStudy ? footStudyGeometry : undefined;
+    mountRestBody(panels[i].scene, asset, anatomy, extract);
   }));
+  if (halluxStudy) initHalluxLayers();
   const layerControl = $('#show-fascia');
   if (layerControl) {
     const updated = panels[1];

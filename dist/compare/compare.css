@@ -11,7 +11,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 body, h1, h2, p { margin: 0; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button, a, input { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; color: inherit; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -37,6 +37,8 @@ h1 { font: 650 clamp(2rem, 4.2vw, 4rem)/1.04 "Avenir Next Condensed", "Arial Nar
 .foot-inspection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 1.25rem; margin-bottom: 12px; }
 .foot-inspection .regions { margin-bottom: 0; }
 .layer-control { display: inline-flex; align-items: center; gap: .5em; min-height: 38px; font-size: .91rem; cursor: pointer; }
+.forefoot-layers { display: flex; align-items: center; gap: 6px 1.2rem; flex-wrap: wrap; }
+.layer-control select { color: var(--ink); border: 1px solid var(--rule); background: #f9f7f2; border-radius: 4px; padding: .45em .33em; }
 .layer-control input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .specimens { border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
 .pane-titles { display: grid; grid-template-columns: 1fr 1fr; background: #f9f7f2; border-bottom: 1px solid var(--rule); }
@@ -47,7 +49,7 @@ h2 + h2 { border-left: 1px solid var(--rule); }
   background: radial-gradient(ellipse at 50% 40%, #faf8f3, #e6e2d9) left center / 50% 100% repeat-x;
 }
 #stage:active { cursor: grabbing; }
-body[data-study="foot"] #stage { touch-action: none; }
+body:is([data-study="foot"], [data-study="forefoot"]) #stage { touch-action: none; }
 #stage:focus-visible { outline-offset: -4px; }
 #stage canvas { display: block; width: 100%; height: 100%; }
 .divider { pointer-events: none; position: absolute; inset: 0 auto 0 50%; width: 1px; z-index: 1; background: var(--rule); }
