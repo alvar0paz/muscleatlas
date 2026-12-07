@@ -278,7 +278,7 @@ function about(){
  <h2 class="d" id="credits">Model credits</h2>
  <p><a href="/compare/">Compare the original and revised figures side by side</a> in the rotating model study.</p>
  <p>The body is <a href="https://github.com/Charleeh/ecorche">Écorché</a>, based on BodyParts3D © The Database Center for Life Science and Z-Anatomy by Gauthier Kervyn. The model and our rig adaptation are licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
- <ul class="chips"><li><a href="/assets/ATTRIBUTION.md">Full credits and changes</a></li><li><a href="/assets/ecorche.glb">Source model (14 MB)</a></li><li><a href="/assets/body.glb">Display model (1.04 MB)</a></li><li><a href="/anatomy.js">Rig adaptation</a></li></ul>
+ <ul class="chips"><li><a href="/assets/ATTRIBUTION.md">Full credits and changes</a></li><li><a href="/assets/ecorche.glb">Source model (14 MB)</a></li><li><a href="/assets/body.glb">Display model (1.09 MB)</a></li><li><a href="/anatomy.js">Rig adaptation</a></li></ul>
 </section>`});
 }
 function notFound(){
