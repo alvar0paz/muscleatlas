@@ -80,3 +80,5 @@ fiber shading. Most orientations follow each structure's principal axes. Muscles
 around the lips and eyes use elliptical coordinates. These orientations approximate
 visible texture. Distal forearm vertices blend onto the hand as they cross the wrist.
 The derived study model and its rendering adaptation retain CC BY-SA 4.0.
+
+The updated study bake preserves surface normals and tissue masks during simplification and encodes positions at 16-bit precision. Its renderer uses the baked occlusion for indirect light, illustrative directional reflections along fibers and a clear corneal reflection. Both comparison panels use the same generated studio environment.

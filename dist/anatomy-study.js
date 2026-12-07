@@ -64,11 +64,11 @@ export function skinWeights(part,s,y){
 // The bake preserves source occlusion in R and connective tissue tint in G.
 // Muscle UVs are local coordinates derived from each named mesh's shapes and axes.
 export const palette={
- muscle:[0xa34740,0xe7d8c4],bone:[0xe4d2b8,0xe4d2b8],
+ muscle:[0x98403a,0xe3d8c8],bone:[0xdacbb1,0xdacbb1],
  selected:[0xe88b43,0xf5e3c9],support:[0x91a579,0xe4e5cf]
 };
 const surfaceTissues={
- skeleton:{color:palette.bone[0],roughness:.73},
+ skeleton:{color:palette.bone[0],roughness:.68},
  cartilage:{color:0xc9d2cd,roughness:.42},
  tooth:{color:0xe7dcc4,roughness:.29},
  sclera:{color:0xe1dcd1,roughness:.29},
@@ -76,9 +76,27 @@ const surfaceTissues={
 };
 const unselectableMuscles=new Set(['other-muscle','face-muscle','hand-muscle','foot-muscle']);
 
+// Decode the bake's softened ambient-occlusion channel and apply it at r169's
+// indirect lighting stage, so cavities still respond to direct studio light.
+const tissueOcclusion = `
+float atlasAO = pow(saturate(2.0 * vColor.r - 1.0), 1.0 / .85);
+reflectedLight.indirectDiffuse *= atlasAO;
+#ifdef USE_CLEARCOAT
+ clearcoatSpecularIndirect *= atlasAO;
+#endif
+#ifdef USE_ENVMAP
+ float atlasDotNV = saturate(dot(geometryNormal, geometryViewDir));
+ reflectedLight.indirectSpecular *= computeSpecularOcclusion(atlasDotNV, atlasAO, material.roughness);
+#endif
+`;
+
 function surfaceMaterial(id){
  const {color,roughness}=surfaceTissues[id];
- const material=new T.MeshStandardMaterial({color,roughness,vertexColors:true,side:T.DoubleSide});
+ const parameters={color,roughness,vertexColors:true,side:T.DoubleSide};
+ // A smooth dielectric top layer reflects the studio over the iris tint.
+ const material=id==='cornea'
+  ? new T.MeshPhysicalMaterial({...parameters,roughness:.46,ior:1.38,clearcoat:.82,clearcoatRoughness:.07})
+  : new T.MeshStandardMaterial(parameters);
  material.customProgramCacheKey=()=>id==='cornea'?'atlas-cornea':'atlas-hard-tissue';
  material.onBeforeCompile=shader=>{
   // The source has a cornea and sclera but no separate iris mesh. The bake measures
@@ -89,8 +107,10 @@ float feather=clamp(fwidth(radial),.025,.12);
 vec3 iris=mix(vec3(.139,.092,.055),vec3(.042,.047,.038),smoothstep(.35,.87,radial));
 iris=mix(iris,vec3(.008,.011,.010),1.0-smoothstep(.32-feather,.32+feather,radial));
 diffuseColor.rgb*=mix(iris,vec3(.76,.73,.66),smoothstep(.91-feather,.96+feather,radial));
-`:'diffuseColor.rgb*=mix(.24,1.0,smoothstep(.38,1.0,vColor.r));';
-  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',color);
+`:'';
+  shader.fragmentShader=shader.fragmentShader
+   .replace('#include <color_fragment>',color)
+   .replace('#include <aomap_fragment>',tissueOcclusion);
  };
  return material;
 }
@@ -101,9 +121,11 @@ function muscleMaterial(id,restMatrix){
   uBase:{value:new T.Color(palette.muscle[0])},uPale:{value:new T.Color(palette.muscle[1])},
   uFanGroup:{value:fanGroups.indexOf(id)},uRestMatrix:{value:restMatrix.clone()}
  };
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.57,side:T.DoubleSide});
+ const material=new T.MeshPhysicalMaterial({
+  vertexColors:true,roughness:.52,ior:1.4,anisotropy:.48,side:T.DoubleSide
+ });
  material.userData.uniforms=uniforms;
- material.customProgramCacheKey=()=> 'atlas-structure-fibers-v2';
+ material.customProgramCacheKey=()=> 'atlas-structure-fibers-v3';
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
@@ -139,20 +161,26 @@ float phase=across*600.0+.38*sin(along*22.0+across*45.0);
 float bundle=resolvedWave(phase);
 float fine=resolvedWave(phase*3.65+.55*sin(along*30.0+across*84.0));
 float relief=mix(bundle+.23*fine,.30*bundle+.24*fine,tendon);
-float cavity=mix(.31,1.0,smoothstep(.40,1.0,vColor.r));
-vec3 tissueColor=mix(uBase,uPale,tendon);
-// Deeper red in sheltered muscle clefts, ivory where the source marks fascia.
-tissueColor*=mix(vec3(.89,.79,.76),vec3(1.0),max(cavity,tendon));
-diffuseColor.rgb*=tissueColor*cavity*(1.0+.073*relief);
+// Fine fibers change the reflection and relief more than the pigment.
+diffuseColor.rgb*=mix(uBase,uPale,tendon)*(1.0+.036*relief);
 `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-roughnessFactor=clamp(mix(.59,.40,tendon)-.025*bundle,.34,.63);
+roughnessFactor=mix(.52,.34,tendon)-.018*bundle;
 `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
 vec3 rx=cross(dy,normal), ry=cross(normal,dx);
 float det=dot(dx,rx);
 vec3 gradient=(rx*dFdx(relief)+ry*dFdy(relief))/max(abs(det),1e-8)*sign(det);
-normal=normalize(normal-.00019*gradient);
-`);
+normal=normalize(normal-.00016*gradient);
+// Level curves of the transverse coordinate follow the bundle, including
+// circular and fan-shaped muscles. Feed this direction to Three's optical model.
+vec3 transverse=rx*dFdx(across)+ry*dFdy(across);
+vec3 fiber=cross(normal,transverse);
+if(dot(fiber,fiber)<1e-25){
+ vec3 axis=abs(normal.y)<.90?vec3(0.,1.,0.):vec3(1.,0.,0.);
+ fiber=cross(normal,axis);
+}
+tbn=mat3(normalize(fiber),normalize(cross(normal,fiber)),normal);
+`).replace('#include <aomap_fragment>',tissueOcclusion);
  };
  return material;
 }
@@ -162,6 +190,10 @@ function frame(a,b,front=Z){
  return new T.Matrix4().makeBasis(x,y,x.clone().cross(y).normalize()).setPosition(a);
 }
 export function bodyLoader(){return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);}
+export function createDisplayMaterial(source) {
+ const id = source.userData.group;
+ return surfaceTissues[id] ? surfaceMaterial(id) : muscleMaterial(id, source.matrixWorld);
+}
 export async function createBody(scene,source=null){
  const asset=source||await bodyLoader().loadAsync(new URL('./assets/body-study.glb',import.meta.url).href);
  asset.scene.updateMatrixWorld(true);
@@ -172,7 +204,7 @@ export async function createBody(scene,source=null){
  for(const o of sources){
   const {group:id,pick}=o.userData;
   const muscle=surfaceTissues[id]||unselectableMuscles.has(id)?null:id;
-  const material=pick?new T.MeshBasicMaterial():surfaceTissues[id]?surfaceMaterial(id):muscleMaterial(id,o.matrixWorld);
+  const material=pick?new T.MeshBasicMaterial():createDisplayMaterial(o);
   const m=new T.SkinnedMesh(o.geometry,material);
   // Baked positions are quantized; the node matrix restores metres, so bind with it.
   m.name=id;m.matrixAutoUpdate=false;m.matrix.copy(o.matrixWorld);m.userData={muscle,structures:o.userData.structures||[]};

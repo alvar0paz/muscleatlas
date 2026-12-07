@@ -88,3 +88,23 @@ for (const mesh of study.occluders) {
   assert.equal(mesh.geometry.getAttribute('uv').count, mesh.geometry.getAttribute('position').count);
 }
 console.log('PASS: complete high-detail study and structure shading attributes.');
+
+// A rest-pose study must have the same world-space shape as its bound rig,
+// including node transforms that unpack meshopt-quantized vertices.
+const {mountRestBody} = await import('../dist/compare/rest-body.js');
+const restScene = new THREE.Scene();
+mountRestBody(restScene, studyAsset, studyRenderer);
+restScene.updateMatrixWorld(true);
+study.root.updateMatrixWorld(true);
+assert.equal(restScene.children.length, study.occluders.length);
+for (const restMesh of restScene.children) {
+  assert.ok(restMesh.isMesh && !restMesh.isSkinnedMesh);
+  const boundMesh = study.occluders.find(mesh => mesh.name === restMesh.name);
+  const count = restMesh.geometry.getAttribute('position').count;
+  for (const vertex of [0, Math.floor(count / 2), count - 1]) {
+    const rest = restMesh.localToWorld(restMesh.getVertexPosition(vertex, new THREE.Vector3()));
+    const bound = boundMesh.localToWorld(boundMesh.getVertexPosition(vertex, new THREE.Vector3()));
+    assert.ok(rest.distanceTo(bound) < .0001, 'Rest-pose transform drift: ' + restMesh.name);
+  }
+}
+console.log('PASS: comparison meshes match the original rig in its rest pose.');

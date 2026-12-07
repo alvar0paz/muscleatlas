@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import * as original from '../anatomy.js';
 import * as revised from '../anatomy-study.js';
+import { mountRestBody } from './rest-body.js';
 
 const $ = (selector) => document.querySelector(selector);
 const stage = $('#stage');
@@ -30,23 +31,75 @@ let playing = false;
 let frameId = 0;
 let lastTime = 0;
 
-function makePanel() {
-  const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, .01, 20);
-  // A camera-relative studio rig gives both models the same exposure all the
-  // way round, including the back and the sides of smaller anatomical forms.
-  const lights = new T.Group();
-  scene.add(lights, new T.HemisphereLight(0xfffcf6, 0x8e8980, 1.3));
-  for (const [color, energy, position] of [
-    [0xfff4e5, 2.45, [-3, 4, 4]],
-    [0xf4f8ff, .78, [3, 1, 3]],
-    [0xffffff, 1.15, [1, 3, -3]],
+// A single linear-HDR studio environment supplies broad highlights at the roughness
+// of each material. The camera sees the page background, while the specimens see
+// the light cards. Both panels share the same filtered texture.
+function createStudioEnvironment(renderer) {
+  if (!renderer.extensions.has('EXT_color_buffer_float')) return null;
+  const studio = new T.Scene();
+  studio.background = new T.Color().setScalar(.16);
+  const plane = new T.PlaneGeometry();
+  const materials = [];
+  for (const [x, y, z, width, height, radiance] of [
+    [-3.2, 2.8, 3.8, 3.4, 3.0, 6.0],
+    [3.4, .6, 2.4, 1.4, 3.3, 1.8],
+    [1.8, 2.5, -3.8, 2.2, 3.5, 4.2],
   ]) {
-    const lamp = new T.DirectionalLight(color, energy);
-    lamp.position.set(...position);
-    lights.add(lamp);
+    const material = new T.MeshBasicMaterial();
+    material.color.setScalar(radiance);
+    const card = new T.Mesh(plane, material);
+    card.position.set(x, y, z);
+    card.scale.set(width, height, 1);
+    card.lookAt(0, 0, 0);
+    studio.add(card);
+    materials.push(material);
   }
-  return { scene, camera, lights };
+  const generator = new T.PMREMGenerator(renderer);
+  try {
+    return generator.fromScene(studio, .025);
+  } finally {
+    generator.dispose();
+    plane.dispose();
+    materials.forEach(material => material.dispose());
+  }
+}
+
+function makePanel(environment) {
+  const scene = new T.Scene();
+  scene.environment = environment?.texture ?? null;
+  scene.environmentIntensity = .8;
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, .01, 20);
+
+  const lights = new T.Group();
+  scene.add(lights, new T.HemisphereLight(0xfffcf6, 0x837f7a, environment ? .34 : 1.15));
+  const key = new T.DirectionalLight(0xfff7ed, 1.65);
+  key.position.set(-3, 2.5, 4);
+  const rim = new T.DirectionalLight(0xeef2ff, .65);
+  rim.position.set(2, 2, -3);
+  lights.add(key, rim);
+
+  // One fixed overhead source supplies the shadows between tissue layers and on the
+  // floor. With both models at rest, its depth map is valid for all camera angles.
+  const top = new T.DirectionalLight(0xfffaf3, 1.35);
+  top.position.set(-.68, 7, .88);
+  top.target.position.set(0, 1.5, 0);
+  top.castShadow = true;
+  const shadow = top.shadow;
+  shadow.mapSize.set(1024, 1024);
+  Object.assign(shadow.camera, { left: -.95, right: .95, top: 1.1, bottom: -1.1, near: 2, far: 10 });
+  shadow.camera.updateProjectionMatrix();
+  shadow.normalBias = .002;
+  shadow.bias = -.00012;
+  shadow.autoUpdate = false;
+  shadow.needsUpdate = true;
+  scene.add(top, top.target);
+
+  const floor = new T.Mesh(new T.PlaneGeometry(18, 18), new T.ShadowMaterial({ opacity: .18, depthWrite: false }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -.008;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  return { scene, camera, lights, floor };
 }
 
 const medialPlane = new T.Plane(new T.Vector3(1, 0, 0));
@@ -60,7 +113,7 @@ function render() {
   const direction = new T.Vector3(Math.sin(azimuth) * Math.cos(tilt), Math.sin(tilt), Math.cos(azimuth) * Math.cos(tilt));
   renderer.clippingPlanes = view.cutX === undefined ? [] : [medialPlane];
   if (view.cutX !== undefined) medialPlane.constant = -view.cutX;
-  panels.forEach(({ scene, camera, lights }, index) => {
+  panels.forEach(({ scene, camera, lights, floor }, index) => {
     const panelWidth = index ? width - leftWidth : leftWidth;
     const aspect = panelWidth / height;
     const span = Math.max(view.height, view.width / aspect);
@@ -72,6 +125,10 @@ function render() {
     camera.lookAt(target);
     camera.updateProjectionMatrix();
     lights.rotation.y = azimuth;
+    scene.environmentRotation.y = azimuth;
+    // The extremity close-ups clip away the opposite limb and trunk. Hide
+    // their still-present floor shadows in those isolated views.
+    floor.visible = region === 'body';
     renderer.setViewport(index ? leftWidth : 0, 0, panelWidth, height);
     renderer.setScissor(index ? leftWidth : 0, 0, panelWidth, height);
     renderer.render(scene, camera);
@@ -126,14 +183,15 @@ async function start() {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
+  const environment = createStudioEnvironment(renderer);
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true;
   renderer.setScissorTest(true);
   stage.append(renderer.domElement);
-  panels = [makePanel(), makePanel()];
+  panels = [makePanel(environment), makePanel(environment)];
   await Promise.all([[original, 'body.glb'], [revised, 'body-study.glb']].map(async ([anatomy, file], i) => {
     const asset = await anatomy.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
-    const body = await anatomy.createBody(panels[i].scene, asset);
-    body.root.updateMatrixWorld(true);
-    body.skeleton.update();
+    mountRestBody(panels[i].scene, asset, anatomy);
   }));
   loaded = true;
   resize();

@@ -14,9 +14,11 @@ import {muscleGroup,bodyPart,rigBones,skinWeights} from '../dist/anatomy-study.j
 
 const SRC=new URL('../dist/assets/ecorche.glb',import.meta.url),OUT=new URL('../dist/assets/body-study.glb',import.meta.url);
 const SCALE=2;            // runtime units: soles on y=0, about 3.4 tall
-const BODY_ERROR=.00085;  // about 0.43 mm in the original human-scale coordinates
-const DETAIL_ERROR=.0003; // about 0.15 mm on the head, hands and feet
+const BODY_ERROR=.001;  // absolute combined signal and position error, in atlas units
+const DETAIL_ERROR=.00033; // tighter silhouette and tissue boundary tolerance on small features
 const PICK_ERROR=.012;
+// Normal XYZ, source ambient occlusion, and the tendon (or corneal) mask.
+const SURFACE_WEIGHTS=[.14,.14,.14,.40,.90];
 const verbose=process.argv.includes('--verbose');
 const neck=/trapezius|capitis|cervicis|hyoid/i;
 
@@ -24,6 +26,8 @@ const bytes=fs.readFileSync(SRC);
 const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
 gltf.scene.updateMatrixWorld(true);
 await MeshoptSimplifier.ready;await MeshoptEncoder.ready;
+// Required by the pinned meshoptimizer 0.22 JS binding.
+MeshoptSimplifier.useExperimentalFeatures=true;
 const boneIndex=Object.fromEntries(rigBones().map((b,i)=>[b.name,i]));
 
 function read(o){
@@ -36,6 +40,23 @@ function read(o){
 function simplify(I,P,error,ratio=0,flags=[]){
  const target=Math.max(36,Math.floor(I.length*ratio/3)*3);
  return MeshoptSimplifier.simplify(I,P,3,Math.min(target,I.length),error,['ErrorAbsolute',...flags])[0];
+}
+// Preserve shading and tissue transitions when collapsing edges on smooth geometry.
+function simplifySurface(indices,positions,normals,shading,error,flags){
+ const stride=SURFACE_WEIGHTS.length;
+ const attributes=new Float32Array(positions.length/3*stride);
+ for(let vertex=0;vertex<positions.length/3;vertex++){
+  const src=vertex*3,dst=vertex*stride;
+  attributes[dst]=normals[src];
+  attributes[dst+1]=normals[src+1];
+  attributes[dst+2]=normals[src+2];
+  attributes[dst+3]=shading[src];
+  attributes[dst+4]=shading[src+1];
+ }
+ return MeshoptSimplifier.simplifyWithAttributes(
+  indices,positions,3,attributes,stride,SURFACE_WEIGHTS,null,
+  Math.min(36,indices.length),error,['ErrorAbsolute',...flags]
+ )[0];
 }
 // Keep only the vertices an index buffer uses.
 function compact(I,arrays){
@@ -146,7 +167,7 @@ for(const s of structures){
   I=Uint32Array.from(keep);flags=['LockBorder'];
  }
  const fine=['head','hand','foot'].includes(s.part);
- const simple=simplify(I,P,fine?DETAIL_ERROR:BODY_ERROR,0,flags);
+
  // R: ambient occlusion relative to the tissue's brightest tint, softened for a clay finish.
  // G: belly-to-tendon blend for muscle, normalized radius across the cornea for the eye.
  const shade=new Float32Array(C.length),ref=tissueRef[s.tissue],group=renderGroup(s);
@@ -156,6 +177,7 @@ for(const s of structures){
   shade[i]=.5+.5*Math.pow(ao,.85);shade[i+1]=s.tissue==='muscle'?T.MathUtils.clamp((g/Math.max(r,1e-4)-.14)/.62,0,1):1;
   if(group==='cornea')shade[i+1]=Math.min(1,Math.hypot(2*(P[i]-s.center.x)/size.x,2*(P[i+1]-s.center.y)/size.y));
  }
+ const simple=simplifySurface(I,P,N,shade,fine?DETAIL_ERROR:BODY_ERROR,flags);
  const {index,out:[p,n,c]}=compact(simple,[{data:P,size:3,count:P.length/3},{data:N,size:3},{data:shade,size:3}]);
  keptTris+=index.length/3;
  const b=bucket(group);
@@ -181,7 +203,7 @@ for(const [group,b] of buckets){
 }
 doc.getRoot().getAsset().copyright='BodyParts3D (c) The Database Center for Life Science, CC BY 4.0; Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0; Écorché and Muscle Atlas adaptation: CC BY-SA 4.0';
 doc.getRoot().getAsset().generator='Muscle Atlas tools/build-body-study.mjs';
-await doc.transform(meshopt({encoder:MeshoptEncoder,level:'medium'}));
+await doc.transform(meshopt({encoder:MeshoptEncoder,level:'high',quantizePosition:16}));
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder});
 const glb=await io.writeBinary(doc);fs.writeFileSync(OUT,glb);
 console.log(`body-study.glb: ${glb.byteLength} bytes, ${keptTris.toLocaleString()} of ${sourceTris.toLocaleString()} triangles, ${pickTris.toLocaleString()} picking triangles, ${buckets.size} groups, ${structures.length} source structures`);

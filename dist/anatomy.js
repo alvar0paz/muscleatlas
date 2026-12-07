@@ -120,6 +120,10 @@ function frame(a,b,front=Z){
  return new T.Matrix4().makeBasis(x,y,x.clone().cross(y).normalize()).setPosition(a);
 }
 export function bodyLoader(){return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);}
+export function createDisplayMaterial(source) {
+ const id = source.userData.group;
+ return tissueMaterial(id === 'skeleton' ? palette.bone : palette.muscle, id, source.matrixWorld);
+}
 export async function createBody(scene,source=null){
  const asset=source||await bodyLoader().loadAsync(new URL('./assets/body.glb',import.meta.url).href);
  asset.scene.updateMatrixWorld(true);
@@ -129,7 +133,7 @@ export async function createBody(scene,source=null){
  const sources=[];asset.scene.traverse(o=>{if(o.isMesh)sources.push(o);});
  for(const o of sources){
   const {group:id,pick}=o.userData,muscle=['skeleton','other-muscle'].includes(id)?null:id;
-  const m=new T.SkinnedMesh(o.geometry,pick?new T.MeshBasicMaterial():tissueMaterial(muscle||id==='other-muscle'?palette.muscle:palette.bone,id,o.matrixWorld));
+  const m=new T.SkinnedMesh(o.geometry,pick?new T.MeshBasicMaterial():createDisplayMaterial(o));
   // Baked positions are quantized; the node matrix restores metres, so bind with it.
   m.name=id;m.matrixAutoUpdate=false;m.matrix.copy(o.matrixWorld);m.userData={muscle,structures:o.userData.structures||[]};
   root.add(m);m.updateMatrixWorld(true);m.bind(skeleton,m.matrixWorld.clone());m.frustumCulled=false;
