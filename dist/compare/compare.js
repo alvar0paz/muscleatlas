@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import * as original from '../anatomy.js';
-import * as revised from '../anatomy-study.js';
+import * as revised from '../anatomy-study.js?study=face-1';
 import { mountRestBody } from './rest-body.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -201,7 +201,7 @@ async function start() {
   const reference = faceStudy
     ? [await import('./face/previous-materials.js'), 'body-study-v10.glb']
     : [original, 'body.glb'];
-  await Promise.all([reference, [revised, 'body-study.glb']].map(async ([anatomy, file], i) => {
+  await Promise.all([reference, [revised, 'body-study.glb?study=face-1']].map(async ([anatomy, file], i) => {
     const asset = await revised.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
     mountRestBody(panels[i].scene, asset, anatomy);
   }));
