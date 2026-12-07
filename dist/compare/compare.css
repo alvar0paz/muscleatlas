@@ -49,7 +49,7 @@ h2 + h2 { border-left: 1px solid var(--rule); }
   background: radial-gradient(ellipse at 50% 40%, #faf8f3, #e6e2d9) left center / 50% 100% repeat-x;
 }
 #stage:active { cursor: grabbing; }
-body:is([data-study="foot"], [data-study="forefoot"], [data-study="sesamoid-ligament"], [data-study="chest-shoulders"]) #stage { touch-action: none; }
+body:is([data-study="foot"], [data-study="forefoot"], [data-study="sesamoid-ligament"], [data-study="chest-shoulders"], [data-study="thighs-calves"]) #stage { touch-action: none; }
 #stage:focus-visible { outline-offset: -4px; }
 #stage canvas { display: block; width: 100%; height: 100%; }
 .divider { pointer-events: none; position: absolute; inset: 0 auto 0 50%; width: 1px; z-index: 1; background: var(--rule); }
@@ -68,7 +68,7 @@ body:is([data-study="foot"], [data-study="forefoot"], [data-study="sesamoid-liga
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 1em; padding: 14px 0; color: var(--muted); font-size: .83rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .source-note { margin: 16px 0 6px; color: var(--muted); font-size: .92rem; line-height: 1.5; }
-.capture .source-note, .capture .masthead, .capture .heading, .capture .regions, .capture .study-inspection, .capture .transport, .capture footer { display: none; }
+.capture .zoom-controls, .capture .source-note, .capture .masthead, .capture .heading, .capture .regions, .capture .study-inspection, .capture .transport, .capture footer { display: none; }
 .capture .frame { padding: 0; width: 100%; }
 .capture .specimens { border: 0; border-radius: 0; }
 .capture .pane-titles { height: 58px; }
@@ -91,3 +91,10 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6p
   [data-study="chest-shoulders"] #stage[data-view="torso"] { height: clamp(148px, 44vw, 240px); }
   .capture [data-study="chest-shoulders"] #stage[data-view] { height: calc(100vh - 58px); }
 }
+
+.stage-wrap { position: relative; }
+.zoom-controls { position: absolute; right: 9px; bottom: 9px; z-index: 2; display: flex; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
+.zoom-controls button { min-width: 40px; min-height: 40px; background: #f9f7f2; color: var(--ink); font-size: 1.2rem; border: 0; }
+.zoom-controls button + button { border-left: 1px solid var(--rule); }
+.zoom-controls button:disabled { color: #807b71; cursor: default; }
+.zoom-controls button:focus-visible { outline-offset: -3px; }

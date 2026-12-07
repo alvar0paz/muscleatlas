@@ -385,3 +385,42 @@ for (const asset of [source, studyAsset]) {
   }
 }
 console.log('PASS: bilateral pectoral and deltoid fiber fields and attachment masks in both shipped bodies.');
+
+// Both physical coordinates must cover every named muscle on both sides.
+// Loss of the second chart can leave a plausible anterior view and rings on
+// the flanks, so exercise and study assets are both checked after decoding.
+const legParts={
+  quads:[100,101,102,103], hamstrings:[104,105,106,107],
+  adductors:[108,109,110,111,112,113,114], calves:[130,131,132,133]
+};
+for(const asset of [source,studyAsset]){
+  asset.scene.updateMatrixWorld(true);
+  for(const [group,codes] of Object.entries(legParts)){
+    const mesh=asset.scene.getObjectByName(group);
+    assert.equal(mesh.userData.fiberStudy,'thighs-calves');
+    const {position,uv,uv1,color}=mesh.geometry.attributes;
+    assert.equal(uv1.count,position.count);
+    assert.equal(uv.count,position.count);
+    const stats=new Map(), p=new THREE.Vector3();
+    for(let i=0;i<position.count;i++){
+      const code=Math.round(color.getZ(i)*255);
+      assert.ok(codes.includes(code),'Unexpected structure in '+group);
+      p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+      const key=code+'/'+Math.sign(p.x);
+      const bounds=stats.get(key)??[1,0,1,0,1,0,1,0];
+      [uv.getX(i),uv1.getX(i),uv.getY(i),color.getY(i)].forEach((value,c)=>{
+        assert.ok(value>=0 && value<=1);
+        bounds[2*c]=Math.min(bounds[2*c],value);
+        bounds[2*c+1]=Math.max(bounds[2*c+1],value);
+      });
+      assert.ok(Math.abs(uv.getY(i)-uv1.getY(i))<.0005,'Charts disagree along muscle length');
+      stats.set(key,bounds);
+    }
+    for(const code of codes)for(const side of [-1,1]){
+      const b=stats.get(code+'/'+side);
+      assert.ok(b && b[1]-b[0]>.015 && b[3]-b[2]>.014 && b[5]-b[4]>.055,'Degenerate leg atlas chart '+code);
+      assert.ok(b[6]<.25 && b[7]>.47,'Missing contractile or connective tissue '+code);
+    }
+  }
+}
+console.log('PASS: 38 bilateral leg muscles with paired fiber fields and graded tendon masks at both levels of detail.');

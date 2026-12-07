@@ -1,7 +1,15 @@
+// Both authored GLBs group by exercise muscle. Historical bakes omitted this
+// marker, so the viewer can still render them with their original materials.
+export function fiberStudyForGroup(group) {
+  if (['quads','hamstrings','adductors','calves'].includes(group)) return 'thighs-calves';
+  if (group==='chest' || group==='shoulders') return 'chest-shoulders';
+  return null;
+}
+
 // A nonlinear fiber chart on a broad source triangle can kink at its edge.
 // Refine only where the sampled midpoint disagrees with linear interpolation.
 // Sharing an edge index across faces keeps the rest surface closed and unchanged.
-export function refineFiberChart(data, surface, passes) {
+export function refineFiberChart(data, surface, passes, tolerance=.00086) {
   let mesh={...data, UV:surface.coordinates(data.P)};
   for(let pass=0;pass<passes;pass++){
     const {P,N,C,UV,I}=mesh;
@@ -14,7 +22,7 @@ export function refineFiberChart(data, surface, passes) {
       const pa=3*a, pb=3*b, x=(P[pa]+P[pb])*.5, y=(P[pa+1]+P[pb+1])*.5, z=(P[pa+2]+P[pb+2])*.5;
       const sample=surface.coordinates([x,y,z]);
       const error=Math.abs(sample[0]-.5*(UV[a*2]+UV[b*2]));
-      if(error<.00086){edges.set(key,-1);return -1;}
+      if(error<tolerance){edges.set(key,-1);return -1;}
       const m=pos.length/3;
       pos.push(x,y,z);uv.push(...sample);
       const nx=N[pa]+N[pb], ny=N[pa+1]+N[pb+1], nz=N[pa+2]+N[pb+2];

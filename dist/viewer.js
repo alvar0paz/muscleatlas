@@ -2,7 +2,7 @@
 // and the joint guides. It knows nothing about the page around it; pages talk to it
 // through the object createViewer returns and the onPick / onView / onFrame callbacks.
 import * as THREE from './vendor/three.module.min.js';
-import {createBody,pose,cycle,jointAngle} from './model.js?v=chest-shoulders-1';
+import {createBody,pose,cycle,jointAngle} from './model.js?v=thighs-calves-1';
 
 // Motions held still rather than repeated, seated on the chair, shown close up, or done standing.
 export const HOLDS=['plank','sideplank','leghold'];

@@ -1,4 +1,4 @@
-import {chestShoulderMaterial} from './chest-shoulder-tissue.js';
+import {fascicleMaterial} from './fascicle-material.js';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
@@ -123,11 +123,11 @@ function frame(a,b,front=Z){
 export function bodyLoader(){return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);}
 export function createDisplayMaterial(source) {
  const id = source.userData.group;
- if (source.userData.fiberStudy === 'chest-shoulders') return chestShoulderMaterial(source, palette.muscle);
+ if (['chest-shoulders','thighs-calves'].includes(source.userData.fiberStudy)) return fascicleMaterial(source, palette.muscle);
  return tissueMaterial(id === 'skeleton' ? palette.bone : palette.muscle, id, source.matrixWorld);
 }
 export async function createBody(scene,source=null){
- const asset=source||await bodyLoader().loadAsync(new URL('./assets/body.glb?study=chest-shoulders-1',import.meta.url).href);
+ const asset=source||await bodyLoader().loadAsync(new URL('./assets/body.glb?study=thighs-calves-1',import.meta.url).href);
  asset.scene.updateMatrixWorld(true);
  const root=new T.Group();scene.add(root);const bones=[],specs=rigBones(),index={},meshes=[],occluders=[],proxies=[],pickers=[];
  for(const sp of specs){index[sp.name]=bones.length;const o=new T.Bone();o.name=sp.name;o.matrixAutoUpdate=false;o.matrix.copy(frame(sp.a,sp.b));root.add(o);bones.push(o);}

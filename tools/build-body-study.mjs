@@ -6,7 +6,9 @@
 import fs from 'node:fs';
 import {pectoralFibers} from './pectoral-fibers.mjs';
 import {deltoidFibers} from './deltoid-fibers.mjs';
-import {refineFiberChart} from './refine-fiber-charts.mjs';
+import {thighFibers} from './thigh-fibers.mjs';
+import {calfFibers} from './calf-fibers.mjs';
+import {refineFiberChart, fiberStudyForGroup} from './refine-fiber-charts.mjs';
 import {buildIntersesamoidLigaments} from './intersesamoid-form.mjs';
 import {registerHallux} from './hallux-form.mjs';
 import {buildAnkleRetinacula} from './ankle-form.mjs';
@@ -356,11 +358,12 @@ function tissueCoordinates(s,P){
 }
 
 const buckets=new Map();
-function bucket(key){if(!buckets.has(key))buckets.set(key,{names:[],P:[],N:[],C:[],UV:[],J:[],W:[],I:[],count:0});return buckets.get(key);}
-function append(b,{P,N,C,UV,I},part,side){
+function bucket(key){if(!buckets.has(key))buckets.set(key,{names:[],P:[],N:[],C:[],UV:[],crossUV:[],J:[],W:[],I:[],count:0});return buckets.get(key);}
+function append(b,{P,N,C,UV,crossUV,I},part,side){
  const base=b.count,n=P.length/3;
  for(let i=0;i<n;i++){
   b.P.push(P[i*3],P[i*3+1],P[i*3+2]);b.N.push(N[i*3],N[i*3+1],N[i*3+2]);b.C.push(C[i*3],C[i*3+1],C[i*3+2]);b.UV.push(UV[i*2],UV[i*2+1]);
+  if(crossUV)b.crossUV.push(crossUV[i*2],crossUV[i*2+1]);
   const y=P[i*3+1];
   const ws=skinWeights(part,side,y);
   // Distal tendon vertices share finger motion with the exposed hand bones.
@@ -406,7 +409,8 @@ for(const s of structures){
  const fiberClass=group==='face-muscle'?facialFiberClass(s.name):handTissueClass(s);
  const handMask=group==='face-muscle'?null:distalTendonMask(s.name,fiberClass);
  const foot=footTissue(s);
- const surface=pectoralFibers(s) || deltoidFibers(s);
+ const leg=thighFibers(s) || calfFibers(s);
+ const surface=leg || pectoralFibers(s) || deltoidFibers(s);
  for(let i=0;i<C.length;i+=3){
   const r=C[i],g=C[i+1],ao=Math.min(1,Math.max(C[i],C[i+1],C[i+2])/ref);
   shade[i]=.5+.5*Math.pow(ao,.85);shade[i+1]=s.tissue==='muscle'?T.MathUtils.clamp((g/Math.max(r,1e-4)-.14)/.62,0,1):1;
@@ -426,6 +430,7 @@ for(const s of structures){
  }
  const b=bucket(group),data={P:p.data,N:n.data,C:c.data,I:index};
  const render=surface ? refineFiberChart(data,surface,2) : data;
+ if(leg)render.crossUV=leg.crossCoordinates(render.P);
  if(!surface)render.UV=foot?.mask ? tendonCoordinates(s.data,p.data) : tissueCoordinates(s,p.data);
  keptTris+=render.I.length/3;
  b.names.push(s.name);append(b,render,s.part,s.side);
@@ -469,8 +474,10 @@ function addNode(extras,P,I,more=[]){
 let pickTris=0;
 for(const [group,b] of buckets){
  const P=Float32Array.from(b.P),I=Uint32Array.from(b.I),J=Uint8Array.from(b.J),W=Float32Array.from(b.W);
- const regional=group==='chest' || group==='shoulders';
- addNode({group,structures:b.names,...(regional?{fiberStudy:'chest-shoulders'}:{})},P,I,[['NORMAL',Float32Array.from(b.N),'VEC3'],['COLOR_0',Float32Array.from(b.C),'VEC3'],['TEXCOORD_0',Float32Array.from(b.UV),'VEC2'],['JOINTS_0',J,'VEC4'],['WEIGHTS_0',W,'VEC4']]);
+ const fiberStudy=fiberStudyForGroup(group);
+ const extraUV=b.crossUV.length ? [['TEXCOORD_1',Float32Array.from(b.crossUV),'VEC2']] : [];
+ if(fiberStudy==='thighs-calves' && b.crossUV.length!==2*b.count)throw Error('Incomplete secondary fiber coordinates in '+group);
+ addNode({group,structures:b.names,...(fiberStudy?{fiberStudy}:{})},P,I,[...extraUV,['NORMAL',Float32Array.from(b.N),'VEC3'],['COLOR_0',Float32Array.from(b.C),'VEC3'],['TEXCOORD_0',Float32Array.from(b.UV),'VEC2'],['JOINTS_0',J,'VEC4'],['WEIGHTS_0',W,'VEC4']]);
  const {index,out:[p,j,w]}=compact(simplify(I,P,PICK_ERROR,.04),[{data:P,size:3,count:P.length/3},{data:J,size:4},{data:W,size:4}]);
  addNode({group,pick:true},p.data,index,[['JOINTS_0',j.data,'VEC4'],['WEIGHTS_0',w.data,'VEC4']]);pickTris+=index.length/3;
  if(verbose)console.log(group.padEnd(14),String(b.I.length/3).padStart(7),'triangles',b.names.length,'structures');

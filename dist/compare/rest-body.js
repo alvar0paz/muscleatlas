@@ -8,6 +8,14 @@ export function torsoClipMask(point) {
   return Number(point.y < torsoRegion.lowerY) | (Number(point.y > torsoRegion.upperY) << 1);
 }
 
+// The rest-pose left limb lies at +X. Keep the femoral attachments at the
+// pelvis and the calcaneal insertion below. The lateral plane excludes the hand.
+export const legRegion = {medialX:0, lateralX:.342, upperY:1.98};
+export function legClipMask(point) {
+  return Number(point.x < legRegion.medialX) | (Number(point.x > legRegion.lateralX) << 1)
+    | (Number(point.y > legRegion.upperY) << 2);
+}
+
 export const footRegion = {medialX:.025, upperY:1.12};
 export function footClipMask(point) {
   return Number(point.x < footRegion.medialX) | (Number(point.y > footRegion.upperY) << 1);

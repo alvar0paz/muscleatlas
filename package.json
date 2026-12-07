@@ -5,9 +5,9 @@
   "scripts": {
     "start": "python3 -m http.server 4173 --directory dist",
     "check": "node --check dist/app.js && node --check dist/model.js && node --check dist/data.js",
-    "build:study": "node tools/build-body-study.mjs && node tools/extract-foot-study.mjs dist/assets/body-study.glb dist/assets/foot-study.glb && node tools/extract-chest-study.mjs dist/assets/body-study.glb dist/assets/chest-study-v17.glb",
+    "build:study": "node tools/build-body-study.mjs && node tools/extract-leg-study.mjs dist/assets/body-study.glb dist/assets/leg-study-v18.glb",
     "build:body": "node tools/build-body.mjs --verbose",
-    "test": "node tests/model.test.mjs && node tests/pages.test.mjs",
+    "test": "node tests/model.test.mjs && node tests/leg-study.test.mjs && node tests/pages.test.mjs",
     "build:pages": "node tools/build-pages.mjs",
     "build:images": "node tools/capture-images.mjs"
   },

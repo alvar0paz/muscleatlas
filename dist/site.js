@@ -1,4 +1,4 @@
-// Mounts the 3D viewer into the generated pages' figures. The model (about 1.2 MB)
+// Mounts the 3D viewer into the generated pages' figures. The model (about 1 MB)
 // loads only when a figure comes near the screen. Pages read fine without it.
 //   data-stage="explore": turn the body, tap a muscle to open its plate.
 //   data-stage="demo":    play a movement with phases, camera, guides and speed.
@@ -16,7 +16,7 @@ async function mount(el){
  const figure=el.closest('figure')||document,status=el.querySelector('.stage-status');
  let viewer=null;
  try{
-  const {createViewer}=await import('/viewer.js?v=chest-shoulders-1');
+  const {createViewer}=await import('/viewer.js?v=thighs-calves-1');
   const faces=[...figure.querySelectorAll('[data-face]')];
   const syncFaces=()=>faces.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.face==='back')===viewer.facingBack)));
   const demo=el.dataset.stage==='demo'?demoControls(figure):null,notes=callouts(el);

@@ -27,7 +27,7 @@ Pages are plain HTML with all their text, so they read without JavaScript. `dist
 
 The app shows the licensed Écorché anatomical model, derived from BodyParts3D and Z-Anatomy. Muscles are grouped into 16 tappable exercise regions; selected and supporting regions receive distinct highlights. An anterior connective-tissue cutaway exposes the rectus abdominis.
 
-The display model, `dist/assets/body.glb` (about 1.19 MB, 126k triangles), is baked offline from the unchanged source `dist/assets/ecorche.glb` (14 MB, 1M triangles) by `tools/build-body.mjs`. The bake simplifies each structure, assigns blended skinning weights, merges structures into 18 draw groups, adds low-poly picking proxies, and compresses the result with meshopt. The skull, face, eyes and teeth, and the bones of the hands and feet, are replaced by smooth shells, with facial contours preserved on the head, and the muscles use muted anatomical red with ivory connective tissue. At runtime `dist/anatomy.js` only binds the baked meshes to the exercise skeleton.
+The display model, `dist/assets/body.glb` (about 1.04 MB, 131k triangles), is baked offline from the unchanged source `dist/assets/ecorche.glb` (14 MB, 1M triangles) by `tools/build-body.mjs`. The bake simplifies each structure, assigns blended skinning weights, merges structures into 18 draw groups, adds low-poly picking proxies, and compresses the result with meshopt. The skull, face, eyes and teeth, and the bones of the hands and feet, are replaced by smooth shells, with facial contours preserved on the head, and the muscles use muted anatomical red with ivory connective tissue. At runtime `dist/anatomy.js` only binds the baked meshes to the exercise skeleton.
 
 To rebuild the display model after changing the rig rules in `dist/anatomy.js`, run `npm install`, then `npm run build:body`. The build tools are development dependencies only; the site stays static.
 
@@ -129,7 +129,7 @@ At load time the foot viewer excludes triangles beyond the leg or across the mid
 
 Open `/compare/forefoot/` to compare the v14 foot with the revised big toe and its paired sesamoids from the plantar side. The matched cameras show both versions from the same angle. Add `?layers=deep#joint` to see the toe flexors or `?layers=all#sole` to view the whole foot. Switch the highlight off to see the native shape and articular finish, or reveal muscles and tendons to follow the long flexor between the two bones. The whole-body study includes the revision on both sides. [Model credits and source revision](dist/assets/ATTRIBUTION.md)
 
-The regional GLBs retain the whole-body bake's decoded rest-pose triangles, normals, UVs and material masks. Running `npm run build:study` refreshes the whole-body and regional assets together. The file `dist/assets/foot-study-v14.glb` was extracted from the body study at commit `2b1659e`.
+The regional GLBs retain the whole-body bake's decoded rest-pose triangles, normals, UVs and material masks. Each released regional comparison keeps its own assets. The current build script refreshes the whole-body study and the newest regional model. The file `dist/assets/foot-study-v14.glb` was extracted from the body study at commit `2b1659e`.
 
 
 ### Intersesamoid ligament study
@@ -143,3 +143,12 @@ The whole-body study and compact left-foot asset include the new anatomy. The ba
 Open `/compare/chest-shoulders/` for the synchronized v16 and v17 torso turntable. The Pectorals, Deltoid and Posterior deltoid presets open an isolated left-side close-up. The layer selector restores the surrounding anatomy with the current camera. The chest and shoulder plates link directly to their close-ups.
 
 Both the exercise model and the high-detail study use fiber coordinates fitted to the rest-pose anatomy of the three pectoralis major portions and the three deltoid portions on each side. Meshes carry a study marker that selects the matching material. Selected and supporting muscle colors remain available in movement demonstrations. Run `npm run build:body` and `npm run build:study` after editing these charts. The v16 regional reference comes from commit `7bb65a5`. The original lightweight figure used in the whole-body comparison is archived at `dist/assets/body-original.glb`. [Dissection references and model credits](dist/assets/ATTRIBUTION.md)
+
+
+### Thigh and calf study
+
+Open `/compare/thighs-calves/` to turn the archived v17 and revised v18 left leg together. The anterior, posterior and medial thigh presets isolate the quadriceps, hamstrings and medial group. The calf preset shows the superficial heads with the soleus and calcaneal tendon. The deep soleus preset removes both gastrocnemius heads. The surrounding-anatomy control, magnification and rotation apply equally to both models.
+
+Two surface coordinates describe the grain on each of 19 source muscle structures per side. The renderer blends between their projections where a chart becomes compressed around a flank. A separate longitudinal grain follows the tendon sheets. Both the static study and the animated body sample the same rest-pose fields. The exercise GLB uses meshopt's octahedral normal encoding to stay within its download budget.
+
+Run `npm run build:body` for the exercise asset and `npm run build:study` for the whole-body and v18 regional assets. The archived v17 region was extracted from `dist/assets/body-study.glb` at commit `ac8d255` with `tools/extract-leg-study.mjs`. [Dissection references and adaptation credits](dist/assets/ATTRIBUTION.md)

@@ -8,7 +8,9 @@
 import fs from 'node:fs';
 import {pectoralFibers} from './pectoral-fibers.mjs';
 import {deltoidFibers} from './deltoid-fibers.mjs';
-import {refineFiberChart} from './refine-fiber-charts.mjs';
+import {thighFibers} from './thigh-fibers.mjs';
+import {calfFibers} from './calf-fibers.mjs';
+import {refineFiberChart, fiberStudyForGroup} from './refine-fiber-charts.mjs';
 import * as T from '../dist/vendor/three.module.min.js';
 import {GLTFLoader} from '../dist/vendor/GLTFLoader.js';
 import {mergeVertices} from '../dist/vendor/BufferGeometryUtils.js';
@@ -69,12 +71,13 @@ gltf.scene.traverse(o=>{
 for(const t in tissueRef){const s=tissueRef[t].sort((a,b)=>a-b);tissueRef[t]=s[Math.floor(s.length*.98)];}
 
 const buckets=new Map();
-function bucket(key){if(!buckets.has(key))buckets.set(key,{names:[],P:[],N:[],C:[],UV:[],J:[],W:[],I:[],count:0});return buckets.get(key);}
-function append(b,{P,N,C,UV,I},part,side){
+function bucket(key){if(!buckets.has(key))buckets.set(key,{names:[],P:[],N:[],C:[],UV:[],crossUV:[],J:[],W:[],I:[],count:0});return buckets.get(key);}
+function append(b,{P,N,C,UV,crossUV,I},part,side){
  const base=b.count,n=P.length/3;
  for(let i=0;i<n;i++){
   b.P.push(P[i*3],P[i*3+1],P[i*3+2]);b.N.push(N[i*3],N[i*3+1],N[i*3+2]);b.C.push(C[i*3],C[i*3+1],C[i*3+2]);
   if(UV)b.UV.push(UV[i*2],UV[i*2+1]);
+  if(crossUV)b.crossUV.push(crossUV[i*2],crossUV[i*2+1]);
   const ws=skinWeights(part,side,P[i*3+1]);while(ws.length<4)ws.push(['pelvis',0]);
   for(const [k,w] of ws.slice(0,4)){b.J.push(boneIndex[k]);b.W.push(w);}
  }
@@ -187,7 +190,8 @@ for(const s of structures){
  const simple=simplify(I,P,contour?ERROR*.72:ERROR,0,flags);
  // R: ambient occlusion relative to the tissue's brightest tint, softened for a clay finish.
  // G: 0 for muscle belly, 1 for tendon, fascia, bone and cartilage.
- const surface=pectoralFibers(s) || deltoidFibers(s);
+ const leg=thighFibers(s) || calfFibers(s);
+ const surface=leg || pectoralFibers(s) || deltoidFibers(s);
  const shade=new Float32Array(C.length),ref=tissueRef[s.tissue];
  for(let i=0;i<C.length;i+=3){
   const r=C[i],g=C[i+1],ao=Math.min(1,Math.max(C[i],C[i+1],C[i+2])/ref);
@@ -199,7 +203,8 @@ for(const s of structures){
  // The deep pectoralis minor shares the chest draw call and uses its rest-position field.
  const data={P:p.data,N:n.data,C:c.data,I:index};
  if(id==='chest' && !surface)data.UV=new Float32Array(2*p.count);
- const render=surface ? refineFiberChart(data,surface,1) : data;
+ const render=surface ? refineFiberChart(data,surface,1,leg ? .0027 : undefined) : data;
+ if(leg)render.crossUV=leg.crossCoordinates(render.P);
  keptTris+=render.I.length/3;
  b.names.push(s.name);append(b,render,s.part,s.side);
 }
@@ -224,15 +229,18 @@ function addNode(extras,P,I,more=[]){
 let pickTris=0;
 for(const [group,b] of buckets){
  const P=Float32Array.from(b.P),I=Uint32Array.from(b.I),J=Uint8Array.from(b.J),W=Float32Array.from(b.W);
- const regional=b.UV.length>0;
- addNode({group,structures:b.names,...(regional?{fiberStudy:'chest-shoulders'}:{})},P,I,[...(regional?[['TEXCOORD_0',Float32Array.from(b.UV),'VEC2']]:[]),['NORMAL',Float32Array.from(b.N),'VEC3'],['COLOR_0',Float32Array.from(b.C),'VEC3'],['JOINTS_0',J,'VEC4'],['WEIGHTS_0',W,'VEC4']]);
+ const fiberStudy=fiberStudyForGroup(group);
+ const extraUV=b.crossUV.length ? [['TEXCOORD_1',Float32Array.from(b.crossUV),'VEC2']] : [];
+ if(fiberStudy==='thighs-calves' && b.crossUV.length!==2*b.count)throw Error('Incomplete secondary fiber coordinates in '+group);
+ if(fiberStudy && b.UV.length!==2*b.count)throw Error('Incomplete fiber coordinates in '+group);
+ addNode({group,structures:b.names,...(fiberStudy?{fiberStudy}:{})},P,I,[...extraUV,...(fiberStudy?[['TEXCOORD_0',Float32Array.from(b.UV),'VEC2']]:[]),['NORMAL',Float32Array.from(b.N),'VEC3'],['COLOR_0',Float32Array.from(b.C),'VEC3'],['JOINTS_0',J,'VEC4'],['WEIGHTS_0',W,'VEC4']]);
  const {index,out:[p,j,w]}=compact(simplify(I,P,PICK_ERROR,.2),[{data:P,size:3,count:P.length/3},{data:J,size:4},{data:W,size:4}]);
  addNode({group,pick:true},p.data,index,[['JOINTS_0',j.data,'VEC4'],['WEIGHTS_0',w.data,'VEC4']]);pickTris+=index.length/3;
  if(verbose)console.log(group.padEnd(14),String(b.I.length/3).padStart(7),'triangles',b.names.length,'structures');
 }
 doc.getRoot().getAsset().copyright='BodyParts3D (c) The Database Center for Life Science, CC BY 4.0; Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0; Écorché and Muscle Atlas adaptation: CC BY-SA 4.0';
 doc.getRoot().getAsset().generator='Muscle Atlas tools/build-body.mjs';
-await doc.transform(meshopt({encoder:MeshoptEncoder,level:'medium'}));
+await doc.transform(meshopt({encoder:MeshoptEncoder,level:'high'}));
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder});
 const glb=await io.writeBinary(doc);fs.writeFileSync(OUT,glb);
 if(verbose)console.log('dropped:',dropped.map(d=>d.name).join(', '));
