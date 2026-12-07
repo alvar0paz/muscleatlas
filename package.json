@@ -5,6 +5,7 @@
   "scripts": {
     "start": "python3 -m http.server 4173 --directory dist",
     "check": "node --check dist/app.js && node --check dist/model.js && node --check dist/data.js",
+    "build:study": "node tools/build-body-study.mjs",
     "build:body": "node tools/build-body.mjs --verbose",
     "test": "node tests/model.test.mjs && node tests/pages.test.mjs",
     "build:pages": "node tools/build-pages.mjs",

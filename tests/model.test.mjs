@@ -70,3 +70,21 @@ assert.ok(holdA[1].wrist.distanceTo(holdB[1].wrist)<1e-6,'Hold variation must st
 assert.equal(exercises.curl.equipment,'Sturdy chair');
 assert.ok(!Object.values(exercises).some(ex=>ex.name==='Self-resisted curl'));
 console.log('PASS: seated curl and hold retain support, palm contact, arm separation, and loop continuity.');
+
+// The high-detail turntable has its own model/renderer, including tissue groups
+// absent from the exercise asset. Check both paths when changing either bake.
+const studyRenderer = await import('../dist/anatomy-study.js');
+const studyBytes = fs.readFileSync(new URL('../dist/assets/body-study.glb', import.meta.url));
+const studyAsset = await studyRenderer.bodyLoader().parseAsync(
+  studyBytes.buffer.slice(studyBytes.byteOffset, studyBytes.byteOffset + studyBytes.byteLength), ''
+);
+const study = await studyRenderer.createBody(new THREE.Scene(), studyAsset);
+assert.equal(study.structureCount, 634, 'The study should include every named source structure');
+const studyGroups = new Set(study.occluders.map(mesh => mesh.name));
+for (const name of ['face-muscle', 'cornea', 'sclera', 'tooth', 'cartilage', 'hand-muscle', 'foot-muscle']) {
+  assert.ok(studyGroups.has(name), 'Missing study tissue group: ' + name);
+}
+for (const mesh of study.occluders) {
+  assert.equal(mesh.geometry.getAttribute('uv').count, mesh.geometry.getAttribute('position').count);
+}
+console.log('PASS: complete high-detail study and structure shading attributes.');

@@ -63,3 +63,20 @@ License: https://creativecommons.org/licenses/by-sa/4.0/
 ### Tissue rendering refinement
 
 The runtime material adds illustrative, region-directed procedural fibers anchored to the resting surface and carried through skinning, clearer connective-tissue contrast, and stronger shading between structures. These fibers are a visual approximation, not measured individual fascicle directions. The baked geometry, face, skinning, and picking meshes are unchanged. No image textures are added.
+
+### Detailed whole-body study (2026-12-07)
+
+[body-study.glb](body-study.glb) and its [renderer](../anatomy-study.js) are generated and maintained alongside the baseline. The bake script is `tools/build-body-study.mjs`. The detailed study derives from the same licensed Écorché source. It includes all 634
+named source structures, with the existing anterior abdominal cutaway. It displays the
+source skull, facial muscles, sclerae, corneas, teeth, wrist and hand bones, ankle and
+foot bones, and intrinsic muscles of the hands and feet. The source has no skin layer.
+Corneal tint illustrates the iris and pupil. These are surface details, without
+separate iris or pupil meshes.
+
+The study simplifies the source under a tighter error tolerance in the head, hands and
+feet, preserves the source normals and baked shading, and packs the surfaces into shared
+tissue and exercise groups. Muscle meshes carry local coordinates for illustrative
+fiber shading. Most orientations follow each structure's principal axes. Muscles
+around the lips and eyes use elliptical coordinates. These orientations approximate
+visible texture. Distal forearm vertices blend onto the hand as they cross the wrist.
+The derived study model and its rendering adaptation retain CC BY-SA 4.0.

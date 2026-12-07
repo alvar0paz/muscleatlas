@@ -88,3 +88,9 @@ Measured display asset: **1,191,436 bytes / 126,143 render triangles**, versus *
 The runtime material uses muted red muscle bellies, ivory tendons, deeper baked-occlusion contrast, and fine procedural fibers. Broad fans on the chest and shoulders, diagonal flank/back patterns, and lengthwise limb detail are illustrative regional patterns, not measured fascicle maps. The pattern is anchored in dequantized rest coordinates so it follows the exercise rig, and it fades when smaller than a screen pixel. Shallow surface-normal relief adds detail without textures, new vertices, or draw calls. The faceless head and hand/foot shells are unchanged.
 
 The display GLB remains **1,191,436 bytes / 126,143 render triangles**. The material adds a small amount of fragment-shader work; mobile performance has not been benchmarked on physical devices.
+
+## Whole-body comparison
+
+Open `/compare/` for synchronized 360° views of the original figure and the high-detail anatomical study. Choose Whole body, Head, Shoulder, Hand or Foot and drag either figure to rotate both. The study restores all 634 named source structures and uses separate tissue materials. Its fiber directions and iris tint are illustrative.
+
+Run `npm run build:study` to regenerate `dist/assets/body-study.glb`. The study has about 479,000 visible triangles. The existing exercise viewer uses the lightweight `body.glb`.

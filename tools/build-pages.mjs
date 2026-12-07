@@ -132,7 +132,7 @@ function home(){
  </div>
  <figure class="figure">
   ${stage({mode:'explore',poster:'/images/home.webp',label:'Rotatable anatomical model. Tap a muscle to open its plate.'})}
-  <figcaption class="fig-foot">Tap a muscle to open its plate. Drag to turn the body.</figcaption>
+  <figcaption class="fig-foot">Tap a muscle to open its plate. <a href="/compare/">Compare the 3D models</a>.</figcaption>
  </figure>
 </section>
 <section class="wrap section" id="plates">
@@ -270,6 +270,7 @@ function about(){
  <p>The atlas covers ${muscles.length} major muscle groups, not every anatomical muscle. The movement rig is illustrative animation, not motion capture, clinical validation or personalized form assessment, and the demonstrations have not been reviewed by a movement professional. Equipment-free pulling offers limited resistance for the back and biceps. Start with a comfortable range and stop if a movement hurts.</p>
  <p>General technique reference: <a href="https://www.acefitness.org/resources/everyone/exercise-library/">ACE Exercise Library</a>.</p>
  <h2 class="d" id="credits">Model credits</h2>
+ <p><a href="/compare/">Compare the original and revised figures side by side</a> in the rotating model study.</p>
  <p>The body is <a href="https://github.com/Charleeh/ecorche">Écorché</a>, based on BodyParts3D © The Database Center for Life Science and Z-Anatomy by Gauthier Kervyn. The model and our rig adaptation are licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
  <ul class="chips"><li><a href="/assets/ATTRIBUTION.md">Full credits and changes</a></li><li><a href="/assets/ecorche.glb">Source model (14 MB)</a></li><li><a href="/assets/body.glb">Display model (1.2 MB)</a></li><li><a href="/anatomy.js">Rig adaptation</a></li></ul>
 </section>`});
