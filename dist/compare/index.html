@@ -35,7 +35,7 @@
       <div class="transport">
         <button id="play" type="button" aria-pressed="false" disabled><span id="play-icon" aria-hidden="true"></span><span id="play-label">Auto-rotate</span></button>
         <label class="angle-control"><span class="sr-only">Rotation angle</span><input id="angle" type="range" min="0" max="360" step="1" value="0" disabled></label>
-        <output id="bearing" for="angle">000°</output>
+        <output id="bearing" for="angle" aria-live="off">000°</output>
         <button id="reset" type="button" disabled>Reset view</button>
       </div>
     </section>
