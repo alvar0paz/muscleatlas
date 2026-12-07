@@ -23,6 +23,8 @@ a:hover { color: var(--accent); }
 .brand { display: inline-flex; align-items: center; gap: .45em; text-decoration: none; font: 750 1.23rem/.95 "Avenir Next Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: -.035em; }
 .brand-mark { width: 6px; height: 1.1em; background: var(--accent); }
 .atlas-link { font-size: .875rem; }
+.study-nav { display: flex; align-items: center; gap: clamp(.55rem, 1.8vw, 1.4rem); font-size: .875rem; }
+.study-nav a { padding-block: .6rem; }
 .heading { padding-block: clamp(20px, 3.5vh, 38px) 16px; }
 h1 { font: 650 clamp(2rem, 4.2vw, 4rem)/1.04 "Avenir Next Condensed", "Arial Narrow", sans-serif; letter-spacing: -.045em; }
 .heading p { margin-top: 8px; font-size: .98rem; line-height: 1.4; color: var(--muted); }
@@ -32,6 +34,10 @@ h1 { font: 650 clamp(2rem, 4.2vw, 4rem)/1.04 "Avenir Next Condensed", "Arial Nar
 }
 .regions button:hover, .transport button:hover { border-color: var(--ink); }
 .regions [aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.foot-inspection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 1.25rem; margin-bottom: 12px; }
+.foot-inspection .regions { margin-bottom: 0; }
+.layer-control { display: inline-flex; align-items: center; gap: .5em; min-height: 38px; font-size: .91rem; cursor: pointer; }
+.layer-control input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .specimens { border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
 .pane-titles { display: grid; grid-template-columns: 1fr 1fr; background: #f9f7f2; border-bottom: 1px solid var(--rule); }
 h2 { font-size: 1rem; line-height: 1.2; padding: .65em 1em; }
@@ -41,6 +47,7 @@ h2 + h2 { border-left: 1px solid var(--rule); }
   background: radial-gradient(ellipse at 50% 40%, #faf8f3, #e6e2d9) left center / 50% 100% repeat-x;
 }
 #stage:active { cursor: grabbing; }
+body[data-study="foot"] #stage { touch-action: none; }
 #stage:focus-visible { outline-offset: -4px; }
 #stage canvas { display: block; width: 100%; height: 100%; }
 .divider { pointer-events: none; position: absolute; inset: 0 auto 0 50%; width: 1px; z-index: 1; background: var(--rule); }
@@ -58,7 +65,7 @@ h2 + h2 { border-left: 1px solid var(--rule); }
 #bearing { font: 500 .87rem/1 Menlo, ui-monospace, monospace; margin-right: .2em; }
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 1em; padding: 14px 0; color: var(--muted); font-size: .83rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.capture .masthead, .capture .heading, .capture .regions, .capture .transport, .capture footer { display: none; }
+.capture .masthead, .capture .heading, .capture .regions, .capture .foot-inspection, .capture .transport, .capture footer { display: none; }
 .capture .frame { padding: 0; width: 100%; }
 .capture .specimens { border: 0; border-radius: 0; }
 .capture .pane-titles { height: 58px; }

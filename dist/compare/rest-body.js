@@ -1,12 +1,46 @@
 // The camera orbits a fixed rest pose. Keep each node's dequantization transform
 // and surface material, and omit the exercise skeleton and touch-picking proxies.
-import { Mesh } from '../vendor/three.module.min.js';
+import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from '../vendor/three.module.min.js';
 
-export function mountRestBody(scene, asset, anatomy) {
+export const footRegion = {medialX:.025, upperY:1.12};
+
+// Keep triangles that can appear in any foot preset. Test each half-space
+// separately so triangles crossing the clip planes survive this coarse cut.
+// Source attributes and dequantization transforms are shared without rebaking.
+export function footStudyGeometry(mesh) {
+  const geometry = mesh.geometry;
+  const positions = geometry.getAttribute('position');
+  const point = new Vector3(), outside = new Uint8Array(positions.count);
+  let common = 3, any = 0;
+  for (let i = 0; i < positions.count; i++) {
+    point.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld);
+    const code = Number(point.x < footRegion.medialX) | (Number(point.y > footRegion.upperY) << 1);
+    outside[i] = code;
+    common &= code;
+    any |= code;
+  }
+  if (common) return null;
+  if (!any) return geometry;
+  const sourceIndices = geometry.index.array, indices = [];
+  for (let i = 0; i < sourceIndices.length; i += 3) {
+    const a = sourceIndices[i], b = sourceIndices[i+1], c = sourceIndices[i+2];
+    if (!(outside[a] & outside[b] & outside[c])) indices.push(a,b,c);
+  }
+  if (!indices.length) return null;
+  const part = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name,attribute);
+  part.setIndex(new BufferAttribute(sourceIndices.constructor.from(indices),1));
+  part.boundingSphere = geometry.boundingSphere;
+  return part;
+}
+
+export function mountRestBody(scene, asset, anatomy, geometryFor = source => source.geometry) {
   asset.scene.updateMatrixWorld(true);
   asset.scene.traverse(source => {
     if (!source.isMesh || source.userData.pick) return;
-    const mesh = new Mesh(source.geometry, anatomy.createDisplayMaterial(source));
+    const geometry = geometryFor(source);
+    if (!geometry) return;
+    const mesh = new Mesh(geometry, anatomy.createDisplayMaterial(source));
     mesh.name = source.userData.group;
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(source.matrixWorld);

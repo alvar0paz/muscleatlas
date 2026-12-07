@@ -91,7 +91,7 @@ console.log('PASS: complete high-detail study and structure shading attributes.'
 
 // A rest-pose study must have the same world-space shape as its bound rig,
 // including node transforms that unpack meshopt-quantized vertices.
-const {mountRestBody} = await import('../dist/compare/rest-body.js');
+const {mountRestBody,footStudyGeometry} = await import('../dist/compare/rest-body.js');
 const restScene = new THREE.Scene();
 mountRestBody(restScene, studyAsset, studyRenderer);
 restScene.updateMatrixWorld(true);
@@ -108,6 +108,17 @@ for (const restMesh of restScene.children) {
   }
 }
 console.log('PASS: comparison meshes match the original rig in its rest pose.');
+
+// The first triangle spans both foot clip planes even though none of its
+// corners is inside the view. The other triangle is wholly above the knee.
+const clipGeometry = new THREE.BufferGeometry();
+clipGeometry.setAttribute('position',new THREE.Float32BufferAttribute([
+  -.1,.2,0, .3,1.2,0, .1,1.3,.2, .2,1.5,0, .3,1.5,0, .2,1.6,.1
+],3));
+clipGeometry.setIndex([0,1,2,3,4,5]);
+const clipped = footStudyGeometry(new THREE.Mesh(clipGeometry));
+assert.deepEqual([...clipped.index.array],[0,1,2]);
+assert.equal(clipped.getAttribute('position'),clipGeometry.getAttribute('position'));
 
 // Exercise the actual material hooks together. The facial shaders share one
 // Three.js build with the frozen reference and must keep distinct program keys.
@@ -133,35 +144,77 @@ for (let index = 0; index < colors.count; index++) fiberClasses.add(Math.round(c
 assert.deepEqual([...fiberClasses].sort(), [0,1,2,3,4,5,6,7]);
 console.log('PASS: facial tissue classes, lid margins and independent eye and muscle materials.');
 
-// Group the rendered triangles by shared vertices. The merged pulley mesh must
-// retain one separate band on each of the eight treated phalanges per hand.
-const pulleys = restScene.getObjectByName('flexor-pulleys');
-assert.ok(pulleys, 'Missing digital flexor pulleys');
-const positions = pulleys.geometry.getAttribute('position');
-const indices = pulleys.geometry.index.array;
-const parents = Array.from({length: positions.count}, (_, i) => i);
-function component(i) {
-  while (parents[i] !== i) {
-    parents[i] = parents[parents[i]];
-    i = parents[i];
+// Check the topology of the shipped bake, after meshopt and its node
+// transforms. Restricting triangles to a UV region lets us inspect the
+// digital ends of the fascia separately from its continuous proximal sheet.
+function componentsBySide(mesh, insideRegion, includeVertex = () => true) {
+  assert.ok(mesh, 'Expected anatomical geometry');
+  const positions = mesh.geometry.getAttribute('position');
+  const indices = mesh.geometry.index.array;
+  const parents = Array.from({length: positions.count}, (_, i) => i);
+  const sides = new Uint8Array(positions.count);
+  const included = new Uint8Array(positions.count);
+  const used = new Set();
+  const point = new THREE.Vector3();
+  for (let i=0; i<positions.count; i++) {
+    mesh.localToWorld(point.fromBufferAttribute(positions,i));
+    assert.ok(insideRegion(Math.abs(point.x),point.y,point.z), mesh.name + ' has a vertex outside its anatomical region');
+    sides[i] = Number(point.x > 0);
+    included[i] = Number(includeVertex(i));
   }
-  return i;
+  function root(i) {
+    while (parents[i] !== i) {
+      parents[i] = parents[parents[i]];
+      i = parents[i];
+    }
+    return i;
+  }
+  for (let i=0; i<indices.length; i+=3) {
+    const a = indices[i], b = indices[i+1], c = indices[i+2];
+    if (!included[a] || !included[b] || !included[c]) continue;
+    assert.ok(sides[a] === sides[b] && sides[a] === sides[c], mesh.name + ' crosses the body midline');
+    const component = root(a);
+    parents[root(b)] = component;
+    parents[root(c)] = component;
+    used.add(a); used.add(b); used.add(c);
+  }
+  const sidesFound = [new Set(), new Set()];
+  for (const i of used) sidesFound[sides[i]].add(root(i));
+  return sidesFound.map(components => components.size);
 }
-for (let i = 0; i < indices.length; i += 3) {
-  const first = component(indices[i]);
-  parents[component(indices[i + 1])] = first;
-  parents[component(indices[i + 2])] = first;
-}
-const bandsBySide = [new Set(), new Set()];
-for (let i = 0; i < positions.count; i++) {
-  const p = pulleys.localToWorld(new THREE.Vector3().fromBufferAttribute(positions, i));
-  assert.ok(Math.abs(p.x) > .4 && Math.abs(p.x) < .65 && p.y > 1.45 && p.y < 1.65,
-    'A pulley vertex lies outside the finger region');
-  bandsBySide[Number(p.x > 0)].add(component(i));
-}
-assert.deepEqual(bandsBySide.map(bands => bands.size), [8, 8]);
-assert.deepEqual([...bandsBySide[0]].filter(id => bandsBySide[1].has(id)), []);
+
+const fingerRegion = (x,y) => x>.4 && x<.65 && y>1.45 && y<1.65;
+const pulleys = restScene.getObjectByName('flexor-pulleys');
+assert.deepEqual(componentsBySide(pulleys,fingerRegion),[8,8]);
 console.log('PASS: sixteen separate digital flexor pulleys, eight per hand.');
+
+const soleRegion = (x,y,z) => x>.08 && x<.34 && y>0 && y<.06 && z>-.09 && z<.25;
+const fascia = restScene.getObjectByName('plantar-aponeurosis');
+assert.deepEqual(componentsBySide(fascia,soleRegion),[1,1],'Each plantar sheet should remain connected');
+const fasciaUV = fascia.geometry.getAttribute('uv');
+assert.deepEqual(componentsBySide(fascia,soleRegion,i => fasciaUV.getY(i)>.25),[5,5],
+  'The distal portion of each plantar sheet should reach all five toe bases as separate bundles');
+// Both corners of the proximal rim must sit in the calcaneus. A sheet can
+// pass the topology checks above while visibly floating below the heel.
+const heelProbe = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0,1,0), 0, .16);
+const skeleton = restScene.getObjectByName('skeleton');
+const fasciaPosition = fascia.geometry.getAttribute('position');
+const heelCorners = new Set();
+for (let i=0; i<fasciaUV.count; i++) {
+  const u = fasciaUV.getX(i), v = fasciaUV.getY(i);
+  if ((u>.001 && u<.999) || Math.abs(v-.012)>.00005) continue;
+  const p = fascia.localToWorld(new THREE.Vector3().fromBufferAttribute(fasciaPosition,i));
+  heelProbe.ray.origin.set(p.x,-.01,p.z);
+  const contact = heelProbe.intersectObject(skeleton,false)[0];
+  assert.ok(contact && Math.abs(contact.point.y-p.y)<.0016 && p.y>=contact.point.y-.00005,
+    'Proximal fascial rim should enter the calcaneal surface');
+  heelCorners.add(Math.sign(p.x)+','+Math.round(u));
+}
+assert.equal(heelCorners.size,4,'Missing medial or lateral heel attachment');
+const ankleRegion = (x,y,z) => x>.055 && x<.27 && y>.145 && y<.28 && z>-.09 && z<.12;
+const ankleBands = restScene.getObjectByName('ankle-retinaculum');
+assert.deepEqual(componentsBySide(ankleBands,ankleRegion),[1,1],'Expected one extensor band per ankle');
+console.log('PASS: connected plantar sheets, ten distal bundles and paired anterior ankle bands.');
 
 // The original tint marked the palmar sheet and long distal tendons as
 // red muscle. Verify the connective-tissue channel in the shipped asset.
@@ -180,3 +233,20 @@ for (const mesh of renderSources.filter(m => ['hand-muscle','other-muscle','fore
   }
 }
 assert.deepEqual([...distalClasses].sort(), [1, 8], 'Missing distal tendons or palmar sheet');
+
+// The old tint marked several toe tendons as muscle. Check the decoded
+// material masks in the distal forefoot and the two Achilles tendons.
+const footClasses = [new Set(), new Set()];
+for (const mesh of renderSources) {
+  const color = mesh.geometry.getAttribute('color');
+  const position = mesh.geometry.getAttribute('position');
+  for (let i = 0; i < color.count; i++) {
+    const id = Math.round(255 * color.getZ(i));
+    if (id !== 4 && id !== 8) continue;
+    mesh.localToWorld(point.fromBufferAttribute(position, i));
+    if (id === 4 && !(point.y < .15 && point.z > .23)) continue;
+    assert.ok(color.getY(i) > .98, 'A distal foot tendon has a muscle-belly tint');
+    footClasses[Number(point.x > 0)].add(id);
+  }
+}
+for (const classes of footClasses) assert.deepEqual([...classes].sort(), [4, 8]);

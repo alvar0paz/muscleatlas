@@ -1,4 +1,5 @@
 import {handCoordinates, prepareHandFibers, finishHandFibers, handColor, handRoughness, pulleyVertex, pulleySurface, pulleyRelief} from './hand-tissue.js';
+import {prepareFoot,finishFoot,footColor,footRoughness,fasciaVarying,fasciaSurface,fasciaNormal} from './foot-tissue.js';
 import {facialCoordinates, facialSurface} from './face-fiber-shader.js';
 import {createEyeMaterial} from './eye-study.js';
 import * as T from './vendor/three.module.min.js';
@@ -77,7 +78,9 @@ const surfaceTissues={
  sclera:{color:0xe1dcd1,roughness:.29},
  cornea:{color:0xffffff,roughness:.19},
  'lid-margin':{color:0xb07068,roughness:.37},
- 'flexor-pulleys':{color:0xc3a48d,roughness:.46}
+ 'flexor-pulleys':{color:0xc3a48d,roughness:.46},
+ 'ankle-retinaculum':{color:0xcdb6a2,roughness:.46},
+ 'plantar-aponeurosis':{color:0xd0bbaa,roughness:.43}
 };
 const unselectableMuscles=new Set(['other-muscle','face-muscle','hand-muscle','foot-muscle']);
 
@@ -98,9 +101,11 @@ reflectedLight.indirectDiffuse *= atlasAO;
 function surfaceMaterial(id,source){
  if(id==='cornea'||id==='sclera')return createEyeMaterial(id,source,tissueOcclusion);
  const {color,roughness}=surfaceTissues[id];
- const material=new T.MeshStandardMaterial({color,roughness,vertexColors:true,side:T.DoubleSide});
- const pulley=id==='flexor-pulleys';
- material.customProgramCacheKey=()=> pulley ? 'atlas-annular-pulley-v2' : 'atlas-hard-tissue';
+ const fascia=id==='plantar-aponeurosis';
+ const parameters={color,roughness,vertexColors:true,side:T.DoubleSide};
+ const material=fascia ? new T.MeshPhysicalMaterial({...parameters,anisotropy:.44,ior:1.4}) : new T.MeshStandardMaterial(parameters);
+ const pulley=id==='flexor-pulleys' || id==='ankle-retinaculum';
+ material.customProgramCacheKey=()=> fascia ? 'atlas-plantar-fascia-v1' : pulley ? 'atlas-annular-pulley-v2' : 'atlas-hard-tissue';
  material.onBeforeCompile=shader=>{
   if(pulley){
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+pulleyVertex)
@@ -109,8 +114,15 @@ function surfaceMaterial(id,source){
     .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor-=.055*pulleyBundle;')
     .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+pulleyRelief);
   }
+  if(fascia){
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+fasciaVarying)
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvFasciaUv=uv;');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+fasciaVarying)
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor-=.045*fascialField;')
+    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+fasciaNormal);
+  }
   shader.fragmentShader=shader.fragmentShader
-   .replace('#include <color_fragment>',pulley?pulleySurface:'')
+   .replace('#include <color_fragment>',fascia?fasciaSurface:pulley?pulleySurface:'')
    .replace('#include <aomap_fragment>',tissueOcclusion);
  };
  return material;
@@ -128,7 +140,8 @@ function muscleMaterial(id,restMatrix){
  material.userData.uniforms=uniforms;
  const isFace=id==='face-muscle';
  const hasHandTissue=['hand-muscle','forearms','other-muscle'].includes(id);
- material.customProgramCacheKey=()=> isFace ? 'atlas-facial-fibers-v1' : hasHandTissue ? 'atlas-hand-fibers-v2' : 'atlas-structure-fibers-v3';
+ const hasFootTissue=['foot-muscle','calves','shins','other-muscle'].includes(id);
+ material.customProgramCacheKey=()=> isFace ? 'atlas-facial-fibers-v1' : 'atlas-structure-v4-hand'+Number(hasHandTissue)+'-foot'+Number(hasFootTissue);
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
@@ -161,6 +174,7 @@ float resolvedWave(float phase){
 float tendon=smoothstep(.10,.86,vColor.g);
 float across=transverseCoordinate(), along=vFiberCoordinates.y;
 ${hasHandTissue ? prepareHandFibers : ''}
+${hasFootTissue ? prepareFoot : ''}
 // Slight deviation follows the length of a bundle, while narrower strands run
 // inside it. Each frequency fades separately before it reaches the pixel limit.
 float phase=across*600.0+.38*sin(along*22.0+across*45.0);
@@ -168,12 +182,15 @@ float bundle=resolvedWave(phase);
 float fine=resolvedWave(phase*3.65+.55*sin(along*30.0+across*84.0));
 float relief=mix(bundle+.23*fine,.30*bundle+.24*fine,tendon);
 ${hasHandTissue ? finishHandFibers : ''}
+${hasFootTissue ? finishFoot : ''}
 // Fine fibers change the reflection and relief more than the pigment.
 diffuseColor.rgb*=mix(uBase,uPale,tendon)*(1.0+.036*relief);
 ${hasHandTissue ? handColor : ''}
+${hasFootTissue ? footColor : ''}
 `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
 roughnessFactor=mix(.52,.34,tendon)-.018*bundle;
 ${hasHandTissue ? handRoughness : ''}
+${hasFootTissue ? footRoughness : ''}
 `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
 vec3 rx=cross(dy,normal), ry=cross(normal,dx);
@@ -183,6 +200,7 @@ normal=normalize(normal-.00016*gradient);
 // Level curves of the transverse coordinate follow the bundle, including
 // circular and fan-shaped muscles. Feed this direction to Three's optical model.
 vec3 transverse=rx*dFdx(across)+ry*dFdy(across);
+${hasFootTissue ? 'if(footTube) transverse=rx*footSlope.x+ry*footSlope.y;' : ''}
 vec3 fiber=cross(normal,transverse);
 if(dot(fiber,fiber)<1e-25){
  vec3 axis=abs(normal.y)<.90?vec3(0.,1.,0.):vec3(1.,0.,0.);

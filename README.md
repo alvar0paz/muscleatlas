@@ -116,3 +116,11 @@ Open `/compare/hand/` to rotate the previous and revised left hands together. Th
 Both hands receive the refinements. The reference reuses the v10 display asset, whose cropped hand geometry and tissue attributes match the pre-hand v12 study. The previous facial study is available at `/compare/face/`.
 
 The hand bake adds 16 A2 and A4 pulleys. It fits each arch to cross-sections of the corresponding phalanx and the finger flexors. Each named forearm muscle has its own tendon transition. The renderer gives tendons lengthwise fibers, finger pulleys transverse fibers and the palmar aponeurosis a fan-shaped fiber field. The [model credits](dist/assets/ATTRIBUTION.md) list the anatomical references.
+
+### Foot anatomy study
+
+Open `/compare/foot/` for matched views of the previous and revised left feet. The sole view opens paused. Clear the **Show plantar fascia** checkbox to inspect the muscles and tendons beneath the revised sole. Each camera preset has a shareable URL fragment. The layer switch takes inspiration from the regional dissection views in [3D Organon](https://www.3dorganon.com/immersive-anatomy/).
+
+Both feet have a reconstructed central plantar aponeurosis with five digital slips and a superior extensor retinaculum fitted over the anterior ankle tendons. The study renderer uses fiber coordinates that follow the long tendons around the ankle and into their branches. The frozen v10 reference asset reproduces the visible foot of the preceding v13 hand study, including the clipped lower leg. The foot study uses the shared Three.js renderer and the same camera, clipping and lighting in both panes.
+
+At load time the foot viewer excludes triangles beyond the leg or across the midline. It reuses the original vertex attributes and keeps triangles crossing either clipping plane, so the foot surfaces retain their full resolution during rotation.

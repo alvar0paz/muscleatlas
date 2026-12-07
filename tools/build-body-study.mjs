@@ -4,8 +4,11 @@
 // Retain the source anatomy, with extra precision in the head, hands and feet.
 // Bake skin weights, structure-relative tissue coordinates and lower-cost picking proxies offline.
 import fs from 'node:fs';
+import {buildAnkleRetinacula} from './ankle-form.mjs';
+import {buildPlantarAponeuroses,fitDistalSoleus} from './foot-form.mjs';
 import {buildHandPulleys} from './hand-form.mjs';
 import {distalTendonMask} from './hand-material.mjs';
+import {footTissue, tendonCoordinates} from './foot-material.mjs';
 import * as T from '../dist/vendor/three.module.min.js';
 import {GLTFLoader} from '../dist/vendor/GLTFLoader.js';
 import {MeshoptSimplifier,MeshoptEncoder} from 'meshoptimizer';
@@ -269,6 +272,9 @@ function shapeUpperOralMargin(s) {
 const sourceTris=structures.reduce((n,s)=>n+s.data.I.length/3,0);
 const lidMargins=[];
 for(const side of [-1,1]){
+ const soleus=structures.find(s=>s.side===side && /soleus/i.test(s.name));
+ const achilles=structures.find(s=>s.side===side && /calcaneal tendon/i.test(s.name));
+ fitDistalSoleus(soleus,achilles);
  const eye=structures.filter(s=>s.side===side && s.tissue==='eye');
  const lid=structures.find(s=>s.side===side && /palpebral part of orbicularis oculi/i.test(s.name));
  const fit=fitEyeToLids(eye,eye.find(s=>/cornea/i.test(s.name)),lid);
@@ -375,6 +381,7 @@ function renderGroup(s){
 // Pass 2: cut, simplify and shade each structure, then file it under its exercise group.
 let keptTris=0;
 const pulleyLandmarks=[];
+const plantarLandmarks=[];
 for(const s of structures){
  let {P,N,C,I}=s.data,flags=[];
  // Open the anterior aponeurotic covering to expose the rectus abdominis.
@@ -383,7 +390,7 @@ for(const s of structures){
   // Lock the cut edge so simplification cannot turn it into a saw-tooth.
   I=Uint32Array.from(keep);flags=['LockBorder'];
  }
- const fine=['head','hand','foot'].includes(s.part);
+ const fine=['head','hand','foot'].includes(s.part) || /calcaneal tendon|soleus/i.test(s.name);
 
  // R: ambient occlusion relative to the tissue's brightest tint, softened for a clay finish.
  // G: belly-to-tendon blend for muscle, normalized radius across the cornea for the eye.
@@ -391,22 +398,26 @@ for(const s of structures){
  const size=s.bounds.getSize(new T.Vector3());
  const fiberClass=group==='face-muscle'?facialFiberClass(s.name):handTissueClass(s);
  const handMask=group==='face-muscle'?null:distalTendonMask(s.name,fiberClass);
+ const foot=footTissue(s);
  for(let i=0;i<C.length;i+=3){
   const r=C[i],g=C[i+1],ao=Math.min(1,Math.max(C[i],C[i+1],C[i+2])/ref);
   shade[i]=.5+.5*Math.pow(ao,.85);shade[i+1]=s.tissue==='muscle'?T.MathUtils.clamp((g/Math.max(r,1e-4)-.14)/.62,0,1):1;
   if(handMask)shade[i+1]=Math.max(shade[i+1],handMask(P[i],P[i+1],P[i+2]));
-  shade[i+2]=fiberClass/8;
+  if(foot?.mask)shade[i+1]=Math.max(shade[i+1],foot.mask(P[i],P[i+1],P[i+2]));
+  shade[i+2]=foot ? foot.code/255 : fiberClass/8;
   if(group==='cornea')shade[i+1]=Math.min(1,Math.hypot(2*(P[i]-s.center.x)/size.x,2*(P[i+1]-s.center.y)/size.y));
  }
  if(s.ring==='lip')flags=['LockBorder'];
  const simple=simplifySurface(I,P,N,shade,fine?DETAIL_ERROR:BODY_ERROR,flags);
  const {index,out:[p,n,c]}=compact(simple,[{data:P,size:3,count:P.length/3},{data:N,size:3},{data:shade,size:3}]);
+ if(s.bounds.min.y < .14)plantarLandmarks.push({...s,data:{P:p.data,I:index}});
  if((s.part==='hand' && s.tissue==='bone') || /flexor digitorum (superficialis|profundus)/i.test(s.name)){
   pulleyLandmarks.push({...s,data:{P:p.data,I:index}});
  }
  keptTris+=index.length/3;
  const b=bucket(group);
- b.names.push(s.name);append(b,{P:p.data,N:n.data,C:c.data,UV:tissueCoordinates(s,p.data),I:index},s.part,s.side);
+ const uv=foot?.mask ? tendonCoordinates(s.data,p.data) : tissueCoordinates(s,p.data);
+ b.names.push(s.name);append(b,{P:p.data,N:n.data,C:c.data,UV:uv,I:index},s.part,s.side);
 }
 
 // Derived margin geometry is tracked separately from the 634 source names.
@@ -417,6 +428,15 @@ for(const {side,data} of lidMargins){
 
 for(const {side,data} of buildHandPulleys(pulleyLandmarks,localAxes)){
  append(bucket('flexor-pulleys'),data,'hand',side);
+ keptTris+=data.I.length/3;
+}
+for(const {side,data} of buildPlantarAponeuroses(plantarLandmarks)){
+ append(bucket('plantar-aponeurosis'),data,'foot',side);
+ keptTris+=data.I.length/3;
+}
+
+for(const {side,data} of buildAnkleRetinacula(structures)){
+ append(bucket('ankle-retinaculum'),data,'shin',side);
  keptTris+=data.I.length/3;
 }
 

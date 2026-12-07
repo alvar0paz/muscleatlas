@@ -1,13 +1,15 @@
 import * as T from '../vendor/three.module.min.js';
 import * as original from '../anatomy.js';
-import * as revised from '../anatomy-study.js?study=hand-1';
-import { mountRestBody } from './rest-body.js';
+import * as revised from '../anatomy-study.js?study=foot-1';
+import { mountRestBody, footRegion, footStudyGeometry } from './rest-body.js?study=foot-1';
 
 const $ = (selector) => document.querySelector(selector);
 const stage = $('#stage');
 const slider = $('#angle');
 const status = $('.status');
 const study = document.body.dataset.study;
+const footStudy = study === 'foot';
+const tiltLimits = footStudy ? [-1.52, 1.41] : [-.7, .85];
 const capture = new URLSearchParams(location.search).has('capture');
 document.documentElement.classList.toggle('capture', capture);
 
@@ -30,6 +32,14 @@ const views = {
   fingers:  { at: [.574, 1.548, .157], height: .179, width: .155, tilt: .40, angle: 354, cutX: .405 },
   wrist:    { at: [.512, 1.752, .093], height: .208, width: .222, tilt: .06, angle: 350, cutX: .405 },
   feet:     { at: [.205, .135, .092], height: .57, width: .54, tilt: .24, cutX: .025 },
+  // The left foot turns outward 20° from +Z. Allow space across its long axis
+  // as it turns broadside on a narrow screen. The plantar view starts below it.
+  sole:     { at: [.204, .067, .103], height: .50, width: .25, length: .52, tilt: -1.37, angle: 18, cutX: footRegion.medialX },
+  foot:     { at: [.200, .139, .097], height: .53, width: .29, length: .54, tilt: .34, angle: 325, cutX: footRegion.medialX },
+  arch:     { at: [.203, .132, .096], height: .41, width: .29, length: .54, tilt: .11, angle: 286, cutX: footRegion.medialX },
+  heel:     { at: [.141, .164, -.058], height: .39, width: .25, tilt: .05, angle: 207, cutX: footRegion.medialX },
+  dorsum:   { at: [.211, .103, .126], height: .46, width: .26, length: .49, tilt: .99, angle: 22, cutX: footRegion.medialX },
+  'big-toe':{ at: [.194, .035, .220], height: .214, width: .164, tilt: -1.32, angle: 10, cutX: footRegion.medialX },
 };
 const viewport = { width: 1, height: 1 };
 const regionButtons = [...document.querySelectorAll('[data-region]')];
@@ -80,11 +90,13 @@ function createStudioEnvironment(renderer) {
 
 function makePanel(environment) {
   const scene = new T.Scene();
+  scene.environmentRotation.order = 'YXZ';
   scene.environment = environment?.texture ?? null;
   scene.environmentIntensity = .8;
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .01, 20);
 
   const lights = new T.Group();
+  lights.rotation.order = 'YXZ';
   scene.add(lights, new T.HemisphereLight(0xfffcf6, 0x837f7a, environment ? .34 : 1.15));
   const key = new T.DirectionalLight(0xfff7ed, 1.65);
   key.position.set(-3, 2.5, 4);
@@ -113,10 +125,11 @@ function makePanel(environment) {
   floor.position.y = -.008;
   floor.receiveShadow = true;
   scene.add(floor);
-  return { scene, camera, lights, floor };
+  return { scene, camera, lights, floor, shadow };
 }
 
 const medialPlane = new T.Plane(new T.Vector3(1, 0, 0));
+const lowerLegPlane = new T.Plane(new T.Vector3(0, -1, 0));
 function render() {
   if (!loaded) return;
   const { width, height } = viewport;
@@ -127,10 +140,20 @@ function render() {
   const direction = new T.Vector3(Math.sin(azimuth) * Math.cos(tilt), Math.sin(tilt), Math.cos(azimuth) * Math.cos(tilt));
   renderer.clippingPlanes = view.cutX === undefined ? [] : [medialPlane];
   if (view.cutX !== undefined) medialPlane.constant = -view.cutX;
+  if (footStudy) {
+    // From below, higher parts of the leg can project beyond the heel. From
+    // the sides keep the shin continuous to the upper edge of both panes.
+    lowerLegPlane.constant = T.MathUtils.lerp(.48, footRegion.upperY, T.MathUtils.smoothstep(tilt, -1.27, -.60));
+    renderer.clippingPlanes.push(lowerLegPlane);
+  }
+  const turn = azimuth - T.MathUtils.degToRad(20);
+  const fitWidth = view.length
+    ? Math.hypot(view.width * Math.cos(turn), view.length * Math.sin(turn))
+    : view.width;
   panels.forEach(({ scene, camera, lights, floor }, index) => {
     const panelWidth = index ? width - leftWidth : leftWidth;
     const aspect = panelWidth / height;
-    const span = Math.max(view.height, view.width / aspect);
+    const span = Math.max(view.height, fitWidth / aspect);
     camera.left = -span * aspect / 2;
     camera.right = -camera.left;
     camera.top = span / 2;
@@ -140,6 +163,12 @@ function render() {
     camera.updateProjectionMatrix();
     lights.rotation.y = azimuth;
     scene.environmentRotation.y = azimuth;
+    if (footStudy) {
+      // The same studio key and light cards follow both cameras beneath the
+      // sole. An overhead-only setup leaves the plantar surface backlit.
+      lights.rotation.x = -tilt * .85;
+      scene.environmentRotation.x = -tilt * .85;
+    }
     // The extremity close-ups clip away the opposite limb and trunk. Hide
     // their still-present floor shadows in those isolated views.
     floor.visible = region === 'body';
@@ -215,10 +244,24 @@ async function start() {
   const reference = study
     ? [await import('./face/previous-materials.js'), 'body-study-v10.glb']
     : [original, 'body.glb'];
-  await Promise.all([reference, [revised, 'body-study.glb?study=hand-1']].map(async ([anatomy, file], i) => {
+  await Promise.all([reference, [revised, 'body-study.glb?study=foot-1']].map(async ([anatomy, file], i) => {
     const asset = await revised.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
-    mountRestBody(panels[i].scene, asset, anatomy);
+    mountRestBody(panels[i].scene, asset, anatomy, footStudy ? footStudyGeometry : undefined);
   }));
+  const layerControl = $('#show-fascia');
+  if (layerControl) {
+    const updated = panels[1];
+    const fascia = updated.scene.getObjectByName('plantar-aponeurosis');
+    if (fascia) {
+      layerControl.disabled = false;
+      fascia.visible = layerControl.checked;
+      layerControl.addEventListener('change', () => {
+        fascia.visible = layerControl.checked;
+        updated.shadow.needsUpdate = true;
+        render();
+      });
+    }
+  }
   setRegion(region);
   setAngle(degrees);
   loaded = true;
@@ -272,7 +315,7 @@ stage.addEventListener('pointermove', (event) => {
   const dy = event.clientY - drag.y;
   drag.x = event.clientX;
   drag.y = event.clientY;
-  tilt = T.MathUtils.clamp(tilt + dy * .004, -.7, .85);
+  tilt = T.MathUtils.clamp(tilt + dy * .004, ...tiltLimits);
   setAngle(degrees - dx * .5);
 });
 stage.addEventListener('lostpointercapture', () => { drag = null; });
@@ -282,7 +325,7 @@ stage.addEventListener('keydown', (event) => {
   if (event.key === ' ') { setPlaying(!playing); return; }
   setPlaying(false);
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') setAngle(degrees + (event.key === 'ArrowLeft' ? -5 : 5));
-  else { tilt = T.MathUtils.clamp(tilt + (event.key === 'ArrowUp' ? .05 : -.05), -.7, .85); render(); }
+  else { tilt = T.MathUtils.clamp(tilt + (event.key === 'ArrowUp' ? .05 : -.05), ...tiltLimits); render(); }
 });
 document.addEventListener('visibilitychange', () => setPlaying(playing));
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (event) => {
