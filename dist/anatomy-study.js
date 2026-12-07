@@ -1,3 +1,5 @@
+import {facialCoordinates, facialSurface} from './face-fiber-shader.js';
+import {createEyeMaterial} from './eye-study.js';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
@@ -72,7 +74,8 @@ const surfaceTissues={
  cartilage:{color:0xc9d2cd,roughness:.42},
  tooth:{color:0xe7dcc4,roughness:.29},
  sclera:{color:0xe1dcd1,roughness:.29},
- cornea:{color:0xffffff,roughness:.19}
+ cornea:{color:0xffffff,roughness:.19},
+ 'lid-margin':{color:0xb07068,roughness:.37}
 };
 const unselectableMuscles=new Set(['other-muscle','face-muscle','hand-muscle','foot-muscle']);
 
@@ -90,26 +93,14 @@ reflectedLight.indirectDiffuse *= atlasAO;
 #endif
 `;
 
-function surfaceMaterial(id){
+function surfaceMaterial(id,source){
+ if(id==='cornea'||id==='sclera')return createEyeMaterial(id,source,tissueOcclusion);
  const {color,roughness}=surfaceTissues[id];
- const parameters={color,roughness,vertexColors:true,side:T.DoubleSide};
- // A smooth dielectric top layer reflects the studio over the iris tint.
- const material=id==='cornea'
-  ? new T.MeshPhysicalMaterial({...parameters,roughness:.46,ior:1.38,clearcoat:.82,clearcoatRoughness:.07})
-  : new T.MeshStandardMaterial(parameters);
- material.customProgramCacheKey=()=>id==='cornea'?'atlas-cornea':'atlas-hard-tissue';
+ const material=new T.MeshStandardMaterial({color,roughness,vertexColors:true,side:T.DoubleSide});
+ material.customProgramCacheKey=()=> 'atlas-hard-tissue';
  material.onBeforeCompile=shader=>{
-  // The source has a cornea and sclera but no separate iris mesh. The bake measures
-  // a radial coordinate on each corneal cap. Its tint illustrates the visible iris.
-  const color=id==='cornea'?`
-float radial=vColor.g;
-float feather=clamp(fwidth(radial),.025,.12);
-vec3 iris=mix(vec3(.139,.092,.055),vec3(.042,.047,.038),smoothstep(.35,.87,radial));
-iris=mix(iris,vec3(.008,.011,.010),1.0-smoothstep(.32-feather,.32+feather,radial));
-diffuseColor.rgb*=mix(iris,vec3(.76,.73,.66),smoothstep(.91-feather,.96+feather,radial));
-`:'';
   shader.fragmentShader=shader.fragmentShader
-   .replace('#include <color_fragment>',color)
+   .replace('#include <color_fragment>','')
    .replace('#include <aomap_fragment>',tissueOcclusion);
  };
  return material;
@@ -125,7 +116,8 @@ function muscleMaterial(id,restMatrix){
   vertexColors:true,roughness:.52,ior:1.4,anisotropy:.48,side:T.DoubleSide
  });
  material.userData.uniforms=uniforms;
- material.customProgramCacheKey=()=> 'atlas-structure-fibers-v3';
+ const isFace=id==='face-muscle';
+ material.customProgramCacheKey=()=> isFace ? 'atlas-facial-fibers-v1' : 'atlas-structure-fibers-v3';
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
@@ -149,10 +141,11 @@ float transverseCoordinate(){
  if(uFanGroup==2.0) return atan(p.y-2.67,x-.44)*.093+p.z*.04;
  return vFiberCoordinates.x;
 }
+${isFace ? facialCoordinates : ''}
 float resolvedWave(float phase){
  return sin(phase)*(1.0-smoothstep(.75,2.7,fwidth(phase)));
 }
-`).replace('#include <color_fragment>',`
+`).replace('#include <color_fragment>',isFace ? facialSurface : `
 float tendon=smoothstep(.10,.86,vColor.g);
 float across=transverseCoordinate(), along=vFiberCoordinates.y;
 // Slight deviation follows the length of a bundle, while narrower strands run
@@ -192,7 +185,7 @@ function frame(a,b,front=Z){
 export function bodyLoader(){return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);}
 export function createDisplayMaterial(source) {
  const id = source.userData.group;
- return surfaceTissues[id] ? surfaceMaterial(id) : muscleMaterial(id, source.matrixWorld);
+ return surfaceTissues[id] ? surfaceMaterial(id,source) : muscleMaterial(id, source.matrixWorld);
 }
 export async function createBody(scene,source=null){
  const asset=source||await bodyLoader().loadAsync(new URL('./assets/body-study.glb',import.meta.url).href);

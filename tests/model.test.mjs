@@ -108,3 +108,27 @@ for (const restMesh of restScene.children) {
   }
 }
 console.log('PASS: comparison meshes match the original rig in its rest pose.');
+
+// Exercise the actual material hooks together. The facial shaders share one
+// Three.js build with the frozen reference and must keep distinct program keys.
+const previousFace = await import('../dist/compare/face/previous-materials.js');
+const renderSources = [];
+studyAsset.scene.traverse(mesh => {
+  if (mesh.isMesh && !mesh.userData.pick) renderSources.push(mesh);
+});
+assert.ok(renderSources.some(mesh => mesh.userData.group === 'lid-margin'));
+for (const id of ['face-muscle', 'cornea', 'sclera']) {
+  const sourceMesh = renderSources.find(mesh => mesh.userData.group === id);
+  const currentMaterial = studyRenderer.createDisplayMaterial(sourceMesh);
+  const previousMaterial = previousFace.createDisplayMaterial(sourceMesh);
+  assert.notEqual(currentMaterial.customProgramCacheKey(), previousMaterial.customProgramCacheKey());
+  const shader = {...THREE.ShaderLib.physical, uniforms: {}};
+  currentMaterial.onBeforeCompile(shader);
+  assert.ok(!shader.fragmentShader.includes('undefined'), 'Incomplete shader for ' + id);
+}
+const tissue = renderSources.find(mesh => mesh.userData.group === 'face-muscle');
+const colors = tissue.geometry.getAttribute('color');
+const fiberClasses = new Set();
+for (let index = 0; index < colors.count; index++) fiberClasses.add(Math.round(colors.getZ(index) * 8));
+assert.deepEqual([...fiberClasses].sort(), [0,1,2,3,4,5,6,7]);
+console.log('PASS: facial tissue classes, lid margins and independent eye and muscle materials.');

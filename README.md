@@ -93,7 +93,7 @@ The display GLB remains **1,191,436 bytes / 126,143 render triangles**. The mate
 
 Open `/compare/` for synchronized 360° views of the original figure and the high-detail anatomical study. Choose Whole body, Head, Shoulder, Hand or Foot and drag either figure to rotate both. The study restores all 634 named source structures and uses separate tissue materials. Its fiber directions and iris tint are illustrative.
 
-Run `npm run build:study` to regenerate `dist/assets/body-study.glb`. The study has 561,008 visible triangles. The existing exercise viewer uses the lightweight `body.glb`.
+Run `npm run build:study` to regenerate `dist/assets/body-study.glb`. The existing exercise viewer uses the lightweight `body.glb`.
 
 ### Rendering the study with Three.js r169
 
@@ -101,4 +101,10 @@ The exercise pages bind the display geometry to the motion rig. The comparison m
 
 The study's baked occlusion modulates indirect illumination. Muscle and tendon reflections follow the illustrative fiber field, and a clear outer reflection covers the iris tint. These are authored appearance parameters. [glTF material specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#additional-textures) · [Three.js physical material](https://threejs.org/docs/pages/MeshPhysicalMaterial.html)
 
-The offline simplifier preserves surface normals, occlusion and tissue masks while collapsing edges. Higher compression and 16-bit positions produce a 3,793,684-byte study asset, down from 4,227,832 bytes. In a comparison with the source, mean interpolated-normal error fell from 5.75° to 2.95°. The estimate uses 2,500 area-weighted source samples per display group, 25 groups weighted equally, and projection onto nearby triangles in the decoded output. It measures digital source fidelity. [Meshoptimizer simplification guidance](https://meshoptimizer.org/#attribute-aware-simplification)
+The offline simplifier preserves surface normals, occlusion and tissue masks while collapsing edges. Higher compression and 16-bit positions produced a 3,793,684-byte v10 reference asset, down from 4,227,832 bytes. In a comparison with the source, mean interpolated-normal error fell from 5.75° to 2.95°. The estimate uses 2,500 area-weighted source samples per display group, 25 groups weighted equally, and projection onto nearby triangles in the decoded output. It measures digital source fidelity. [Meshoptimizer simplification guidance](https://meshoptimizer.org/#attribute-aware-simplification)
+
+### Facial anatomy study
+
+Open `/compare/face/` to compare the saved v10 study with the latest face under matched cameras, studio lighting and exposure. Links ending in `#eye` and `#mouth` open the corresponding close-ups. The page opens paused. Drag either pane or use Auto-rotate to inspect the geometry from another angle.
+
+The reference GLB and its rest-pose materials are snapshots from commit `c8b0857`. The revised figure comes from the same Écorché source. The bake fits cornea and sclera together to the palpebral opening, rolls a narrow margin along each lid, and joins the paired oral muscle meshes at the midline while preserving the mouth opening. The central upper oral margin has a small sculpted projection. Named muscle groups drive the direction and scale of illustrative fibers. The corneal shader computes pupil and iris detail per pixel and lets the studio lights supply the reflections. The appearance is an authored anatomical study of the exposed tissues.

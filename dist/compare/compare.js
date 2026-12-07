@@ -7,6 +7,7 @@ const $ = (selector) => document.querySelector(selector);
 const stage = $('#stage');
 const slider = $('#angle');
 const status = $('.status');
+const faceStudy = document.body.dataset.study === 'face';
 const capture = new URLSearchParams(location.search).has('capture');
 document.documentElement.classList.toggle('capture', capture);
 
@@ -16,14 +17,19 @@ document.documentElement.classList.toggle('capture', capture);
 const views = {
   body:     { at: [0, 1.70, .035], height: 3.76, width: 1.56, tilt: .035 },
   head:     { at: [0, 3.17, .017], height: .68, width: .55, tilt: .018 },
+  face:     { at: [0, 3.156, .065], height: .49, width: .42, tilt: .012 },
+  eye:      { at: [.060, 3.193, .17], height: .131, width: .122, tilt: .012 },
+  mouth:    { at: [0, 3.071, .193], height: .173, width: .176, tilt: .012 },
   shoulder: { at: [.17, 2.66, .015], height: .83, width: .84, tilt: .035 },
   hands:    { at: [.542, 1.66, .12], height: .57, width: .37, tilt: .065, cutX: .405 },
   feet:     { at: [.205, .135, .092], height: .57, width: .54, tilt: .24, cutX: .025 },
 };
 const viewport = { width: 1, height: 1 };
-let region = 'body';
-let degrees = 0;
-let tilt = views.body.tilt;
+const faceRegions = ['face', 'eye', 'mouth'];
+const linkedRegion = location.hash.slice(1);
+let region = faceStudy ? (faceRegions.includes(linkedRegion) ? linkedRegion : 'face') : 'body';
+let degrees = faceStudy ? 12 : 0;
+let tilt = views[region].tilt;
 let renderer;
 let panels = [];
 let loaded = false;
@@ -171,8 +177,11 @@ function setPlaying(value) {
 }
 
 function resize() {
-  viewport.width = Math.max(2, stage.clientWidth);
-  viewport.height = Math.max(1, stage.clientHeight);
+  const width = Math.max(2, stage.clientWidth);
+  const height = Math.max(1, stage.clientHeight);
+  if (viewport.width === width && viewport.height === height) return;
+  viewport.width = width;
+  viewport.height = height;
   renderer.setSize(viewport.width, viewport.height, false);
   render();
 }
@@ -189,17 +198,22 @@ async function start() {
   renderer.setScissorTest(true);
   stage.append(renderer.domElement);
   panels = [makePanel(environment), makePanel(environment)];
-  await Promise.all([[original, 'body.glb'], [revised, 'body-study.glb']].map(async ([anatomy, file], i) => {
-    const asset = await anatomy.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
+  const reference = faceStudy
+    ? [await import('./face/previous-materials.js'), 'body-study-v10.glb']
+    : [original, 'body.glb'];
+  await Promise.all([reference, [revised, 'body-study.glb']].map(async ([anatomy, file], i) => {
+    const asset = await revised.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
     mountRestBody(panels[i].scene, asset, anatomy);
   }));
+  setRegion(region);
+  setAngle(degrees);
   loaded = true;
   resize();
   new ResizeObserver(resize).observe(stage);
   status.hidden = true;
   stage.classList.add('ready');
   for (const control of [slider, $('#play'), $('#reset')]) control.disabled = false;
-  setPlaying(!capture && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  setPlaying(!faceStudy && !capture && !matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 const ready = start();
@@ -211,7 +225,10 @@ ready.catch((error) => {
 });
 
 for (const button of document.querySelectorAll('[data-region]')) {
-  button.addEventListener('click', () => setRegion(button.dataset.region));
+  button.addEventListener('click', () => {
+    setRegion(button.dataset.region);
+    if (faceStudy) history.replaceState(null, '', '#' + region);
+  });
 }
 $('#play').addEventListener('click', () => setPlaying(!playing));
 $('#reset').addEventListener('click', () => {

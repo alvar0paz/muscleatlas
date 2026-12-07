@@ -82,3 +82,11 @@ visible texture. Distal forearm vertices blend onto the hand as they cross the w
 The derived study model and its rendering adaptation retain CC BY-SA 4.0.
 
 The updated study bake preserves surface normals and tissue masks during simplification and encodes positions at 16-bit precision. Its renderer uses the baked occlusion for indirect light, illustrative directional reflections along fibers and a clear corneal reflection. Both comparison panels use the same generated studio environment.
+
+### Facial study
+
+[The facial comparison](../compare/face/) uses the frozen [v10 reference model](body-study-v10.glb) and its [original study materials](../compare/face/previous-materials.js) in the left pane. The revised model includes a paired fit of each cornea and sclera to the source lid opening, newly modeled lid margins, a fitted upper oral contour and region-specific fiber and iris textures. The oral refinement removes the artificial caps where the paired source meshes met at the centerline and joins the upper and lower muscle surfaces separately. The model adaptation retains CC BY-SA 4.0. Fiber trajectories and iris markings are illustrative. The eye and eyelid geometry was fitted to this digital specimen.
+
+Histological sections and dissections informed the direction of the facial fibers and lid margins. [Human eyelid margins](https://pmc.ncbi.nlm.nih.gov/articles/PMC3077527/) · [Upper-lip musculature](https://pmc.ncbi.nlm.nih.gov/articles/PMC1231826/) · [Frontalis dissection](https://pmc.ncbi.nlm.nih.gov/articles/PMC8932476/)
+
+The iris texture was authored from features described in human-eye imaging. [Iris surface patterns](https://pmc.ncbi.nlm.nih.gov/articles/PMC4736923/)
