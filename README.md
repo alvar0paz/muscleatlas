@@ -137,3 +137,9 @@ The regional GLBs retain the whole-body bake's decoded rest-pose triangles, norm
 Open `/compare/sesamoid-ligament/` to rotate the frozen v15 foot alongside the v16 foot. The opening view isolates the two sesamoids and their connecting ligament. The `#groove` view exposes the long big-toe flexor passing beneath the ligament. The `#joint` and `#sole` views return the surrounding bones and the whole foot, respectively. Both panes share one camera orientation, lighting setup and dissection depth.
 
 The whole-body study and compact left-foot asset include the new anatomy. The bake fits the attachment geometry independently in each foot. The long flexor in the comparison is extracted from each rendered model at its distal hallux insertion. The v15 reference is the published file from commit `c676147`. [Dissection and MRI references](dist/assets/ATTRIBUTION.md)
+
+### Chest and shoulder fiber study
+
+Open `/compare/chest-shoulders/` for the synchronized v16 and v17 torso turntable. The Pectorals, Deltoid and Posterior deltoid presets open an isolated left-side close-up. The layer selector restores the surrounding anatomy with the current camera. The chest and shoulder plates link directly to their close-ups.
+
+Both the exercise model and the high-detail study use fiber coordinates fitted to the rest-pose anatomy of the three pectoralis major portions and the three deltoid portions on each side. Meshes carry a study marker that selects the matching material. Selected and supporting muscle colors remain available in movement demonstrations. Run `npm run build:body` and `npm run build:study` after editing these charts. The v16 regional reference comes from commit `7bb65a5`. The original lightweight figure used in the whole-body comparison is archived at `dist/assets/body-original.glb`. [Dissection references and model credits](dist/assets/ATTRIBUTION.md)

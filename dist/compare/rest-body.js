@@ -2,6 +2,12 @@
 // and surface material, and omit the exercise skeleton and touch-picking proxies.
 import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from '../vendor/three.module.min.js';
 
+// The viewer uses these same two planes for an even cut across both specimens.
+export const torsoRegion = {lowerY:2.17, upperY:2.97};
+export function torsoClipMask(point) {
+  return Number(point.y < torsoRegion.lowerY) | (Number(point.y > torsoRegion.upperY) << 1);
+}
+
 export const footRegion = {medialX:.025, upperY:1.12};
 export function footClipMask(point) {
   return Number(point.x < footRegion.medialX) | (Number(point.y > footRegion.upperY) << 1);

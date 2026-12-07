@@ -354,3 +354,34 @@ for (const mesh of renderSources) {
   }
 }
 for (const classes of footClasses) assert.deepEqual([...classes].sort(), [4, 8]);
+
+// A shared chart and material should survive both levels of simplification,
+// including skinning, and both regional exports should select their own finish.
+for (const asset of [source, studyAsset]) {
+  asset.scene.updateMatrixWorld(true);
+  for (const [group, portions] of [['chest',[91,92,93]],['shoulders',[94,95,96]]]) {
+    const mesh=asset.scene.getObjectByName(group);
+    assert.equal(mesh.userData.fiberStudy, 'chest-shoulders');
+    const {uv,color,position}=mesh.geometry.attributes;
+    assert.equal(uv.count, position.count);
+    const extents=new Map(), point=new THREE.Vector3();
+    for(let i=0;i<position.count;i++){
+      const code=Math.round(color.getZ(i)*255);
+      if(!portions.includes(code))continue;
+      point.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+      const key=code+'/'+Math.sign(point.x);
+      const range=extents.get(key)??[1,-1,1,-1,1,-1];
+      for(const [j,v] of [uv.getX(i),uv.getY(i),color.getY(i)].entries()){
+        assert.ok(Number.isFinite(v));
+        range[2*j]=Math.min(range[2*j],v);range[2*j+1]=Math.max(range[2*j+1],v);
+      }
+      extents.set(key,range);
+    }
+    for(const part of portions)for(const side of [-1,1]){
+      const range=extents.get(part+'/'+side);
+      assert.ok(range && range[1]-range[0]>.025 && range[3]-range[2]>.045,'Collapsed fascicle chart '+part);
+      assert.ok(range[4]<.13 && range[5]>.55,'Missing attachment transition '+part);
+    }
+  }
+}
+console.log('PASS: bilateral pectoral and deltoid fiber fields and attachment masks in both shipped bodies.');

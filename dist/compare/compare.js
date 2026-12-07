@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
-import * as original from '../anatomy.js';
-import * as revised from '../anatomy-study.js?study=ligament-1';
-import { mountRestBody, footRegion, footStudyGeometry } from './rest-body.js?study=ligament-1';
+import * as revised from '../anatomy-study.js?study=chest-shoulders-1';
+import { mountRestBody, footRegion, footStudyGeometry, torsoRegion } from './rest-body.js?study=chest-shoulders-1';
 
 const $ = (selector) => document.querySelector(selector);
 const stage = $('#stage');
 const slider = $('#angle');
 const status = $('.status');
 const study = document.body.dataset.study;
+const chestStudy = study === 'chest-shoulders';
 const halluxStudy = study === 'forefoot';
 const ligamentStudy = study === 'sesamoid-ligament';
 const regionalFootStudy = halluxStudy || ligamentStudy;
@@ -26,6 +26,10 @@ const views = {
   eye:      { at: [.060, 3.193, .17], height: .131, width: .122, tilt: .012 },
   mouth:    { at: [0, 3.071, .193], height: .173, width: .176, tilt: .012 },
   shoulder: { at: [.17, 2.66, .015], height: .83, width: .84, tilt: .035 },
+  torso:    { at: [0, 2.58, .018], height: .79, width: 1.10, tilt: .055, angle: 13 },
+  pectoral: { at: [.199, 2.596, .141], height: .55, width: .49, tilt: .025, angle: 9, cutX: 0 },
+  deltoid:  { at: [.312, 2.70, -.034], height: .43, width: .39, tilt: .075, angle: 69, cutX: 0 },
+  posterior:{ at: [.312, 2.70, -.034], height: .43, width: .39, tilt: .08, angle: 146, cutX: 0 },
   hands:    { at: [.542, 1.66, .12], height: .57, width: .37, tilt: .065, cutX: .405 },
   // The source left hand lies at +X. At the wrist the flexors sit forward
   // (+Z) and slightly medial to the extensors. Inspect both surfaces along
@@ -116,7 +120,7 @@ function makePanel(environment) {
   // floor. With both models at rest, its depth map is valid for all camera angles.
   const top = new T.DirectionalLight(0xfffaf3, 1.35);
   top.position.set(-.68, 7, .88);
-  top.target.position.set(0, 1.5, 0);
+  top.target.position.set(0, chestStudy ? 2.58 : 1.5, 0);
   top.castShadow = true;
   const shadow = top.shadow;
   shadow.mapSize.set(1024, 1024);
@@ -138,6 +142,8 @@ function makePanel(environment) {
 
 const medialPlane = new T.Plane(new T.Vector3(1, 0, 0));
 const lowerLegPlane = new T.Plane(new T.Vector3(0, -1, 0));
+const torsoLower = new T.Plane(new T.Vector3(0, 1, 0), -torsoRegion.lowerY);
+const torsoUpper = new T.Plane(new T.Vector3(0, -1, 0), torsoRegion.upperY);
 function render() {
   if (!loaded) return;
   const { width, height } = viewport;
@@ -154,6 +160,7 @@ function render() {
     lowerLegPlane.constant = T.MathUtils.lerp(.48, footRegion.upperY, T.MathUtils.smoothstep(tilt, -1.27, -.60));
     renderer.clippingPlanes.push(lowerLegPlane);
   }
+  if (chestStudy) renderer.clippingPlanes.push(torsoUpper, torsoLower);
   const turn = azimuth - T.MathUtils.degToRad(20);
   const fitWidth = view.length
     ? Math.hypot(view.width * Math.cos(turn), view.length * Math.sin(turn))
@@ -198,8 +205,9 @@ function setAngle(value) {
 function setRegion(value, depth) {
   if (!Object.hasOwn(views, value)) return;
   region = value;
+  if (chestStudy) stage.dataset.view = region;
   tilt = views[value].tilt;
-  if (ligamentStudy && setTissueDepth) setTissueDepth(depth ?? defaultDepth(value));
+  if ((ligamentStudy || chestStudy) && setTissueDepth) setTissueDepth(depth ?? defaultDepth(value));
   for (const button of regionButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.region === value));
   }
@@ -241,6 +249,7 @@ function resize() {
 // These rest-pose assets contain exactly the same regional cut. Filter both
 // scenes together so each camera always sees the same dissection depth.
 function defaultDepth(view) {
+  if (chestStudy) return view === 'torso' ? 'all' : 'focus';
   if (ligamentStudy && view === 'attachments') return 'pair';
   if (ligamentStudy && view === 'groove') return 'tendon';
   if (ligamentStudy && view === 'sole') return 'all';
@@ -251,6 +260,36 @@ function setLayerParam(url) {
   const depth = $('#tissue-depth').value;
   if (depth === defaultDepth(region)) url.searchParams.delete('layers');
   else url.searchParams.set('layers', depth);
+}
+
+// In each close-up the user can remove overlying structures and orbit the
+// selected side's complete muscle surface, including its deep face.
+function initChestLayers() {
+  const layers = $('#tissue-depth');
+  function updateLayers() {
+    for (const panel of panels) {
+      for (const mesh of panel.scene.children) {
+        if (!mesh.isMesh || mesh === panel.floor) continue;
+        mesh.visible = layers.value === 'all' ||
+          (mesh.name === 'chest' && (region === 'torso' || region === 'pectoral')) ||
+          (mesh.name === 'shoulders' && region !== 'pectoral');
+      }
+      panel.shadow.needsUpdate = true;
+    }
+    render();
+  }
+  setTissueDepth = depth => {
+    layers.value = depth === 'all' || depth === 'focus' ? depth : defaultDepth(region);
+    updateLayers();
+  };
+  setTissueDepth(new URLSearchParams(location.search).get('layers'));
+  layers.disabled = false;
+  layers.addEventListener('change', () => {
+    const url = new URL(location.href);
+    setLayerParam(url);
+    history.replaceState(null, '', url);
+    updateLayers();
+  });
 }
 
 function initHalluxLayers() {
@@ -318,15 +357,20 @@ async function start() {
   stage.append(renderer.domElement);
   panels = [makePanel(environment), makePanel(environment)];
   let pair;
-  if (ligamentStudy) {
+  if (chestStudy) {
+    // Upper-torso surfaces kept the v10 material through v16. The later hand
+    // and foot shader branches are inactive throughout this regional cut.
+    const reference = await import('./face/previous-materials.js');
+    pair = [[reference, 'chest-study-v16.glb'], [revised, 'chest-study-v17.glb']];
+  } else if (ligamentStudy) {
     pair = [[revised, 'foot-study-v15.glb'], [revised, 'foot-study.glb?study=ligament-1']];
   } else if (halluxStudy) {
     pair = [[revised, 'foot-study-v14.glb'], [revised, 'foot-study-v15.glb']];
   } else {
     const reference = study
       ? [await import('./face/previous-materials.js'), 'body-study-v10.glb']
-      : [original, 'body.glb'];
-    pair = [reference, [revised, 'body-study.glb?study=ligament-1']];
+      : [await import('../anatomy.js?study=chest-shoulders-1'), 'body-original.glb'];
+    pair = [reference, [revised, 'body-study.glb?study=chest-shoulders-1']];
   }
   await Promise.all(pair.map(async ([anatomy, file], i) => {
     const asset = await revised.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
@@ -338,6 +382,7 @@ async function start() {
     for (const panel of panels) mountHalluxFlexor(panel.scene);
   }
   if (regionalFootStudy) initHalluxLayers();
+  if (chestStudy) initChestLayers();
   const layerControl = $('#show-fascia');
   if (layerControl) {
     const updated = panels[1];
@@ -377,7 +422,7 @@ for (const button of regionButtons) {
     if (study) {
       const url = new URL(location.href);
       url.hash = region;
-      if (ligamentStudy) setLayerParam(url);
+      if (ligamentStudy || chestStudy) setLayerParam(url);
       history.replaceState(null, '', url);
     }
   });

@@ -4,6 +4,9 @@
 // Retain the source anatomy, with extra precision in the head, hands and feet.
 // Bake skin weights, structure-relative tissue coordinates and lower-cost picking proxies offline.
 import fs from 'node:fs';
+import {pectoralFibers} from './pectoral-fibers.mjs';
+import {deltoidFibers} from './deltoid-fibers.mjs';
+import {refineFiberChart} from './refine-fiber-charts.mjs';
 import {buildIntersesamoidLigaments} from './intersesamoid-form.mjs';
 import {registerHallux} from './hallux-form.mjs';
 import {buildAnkleRetinacula} from './ankle-form.mjs';
@@ -403,26 +406,29 @@ for(const s of structures){
  const fiberClass=group==='face-muscle'?facialFiberClass(s.name):handTissueClass(s);
  const handMask=group==='face-muscle'?null:distalTendonMask(s.name,fiberClass);
  const foot=footTissue(s);
+ const surface=pectoralFibers(s) || deltoidFibers(s);
  for(let i=0;i<C.length;i+=3){
   const r=C[i],g=C[i+1],ao=Math.min(1,Math.max(C[i],C[i+1],C[i+2])/ref);
   shade[i]=.5+.5*Math.pow(ao,.85);shade[i+1]=s.tissue==='muscle'?T.MathUtils.clamp((g/Math.max(r,1e-4)-.14)/.62,0,1):1;
   if(handMask)shade[i+1]=Math.max(shade[i+1],handMask(P[i],P[i+1],P[i+2]));
   if(foot?.mask)shade[i+1]=Math.max(shade[i+1],foot.mask(P[i],P[i+1],P[i+2]));
   shade[i+2]=s.data.cartilage?.[i/3] ?? (foot ? foot.code/255 : fiberClass/8);
+  if(surface){shade[i+1]=Math.max(shade[i+1],surface.mask(P[i],P[i+1],P[i+2]));shade[i+2]=surface.code/255;}
   if(group==='cornea')shade[i+1]=Math.min(1,Math.hypot(2*(P[i]-s.center.x)/size.x,2*(P[i+1]-s.center.y)/size.y));
  }
  if(s.ring==='lip')flags=['LockBorder'];
  // The low-poly reference bones have exact per-face cartilage boundaries.
- const simple=s.halluxGroup?I:simplifySurface(I,P,N,shade,fine?DETAIL_ERROR:BODY_ERROR,flags);
+ const simple=s.halluxGroup?I:simplifySurface(I,P,N,shade,fine || surface ? DETAIL_ERROR : BODY_ERROR,flags);
  const {index,out:[p,n,c]}=compact(simple,[{data:P,size:3,count:P.length/3},{data:N,size:3},{data:shade,size:3}]);
  if(s.bounds.min.y < .14)plantarLandmarks.push({...s,data:{P:p.data,I:index,colours:s.halluxGroup?c.data:undefined}});
  if((s.part==='hand' && s.tissue==='bone') || /flexor digitorum (superficialis|profundus)/i.test(s.name)){
   pulleyLandmarks.push({...s,data:{P:p.data,I:index}});
  }
- keptTris+=index.length/3;
- const b=bucket(group);
- const uv=foot?.mask ? tendonCoordinates(s.data,p.data) : tissueCoordinates(s,p.data);
- b.names.push(s.name);append(b,{P:p.data,N:n.data,C:c.data,UV:uv,I:index},s.part,s.side);
+ const b=bucket(group),data={P:p.data,N:n.data,C:c.data,I:index};
+ const render=surface ? refineFiberChart(data,surface,2) : data;
+ if(!surface)render.UV=foot?.mask ? tendonCoordinates(s.data,p.data) : tissueCoordinates(s,p.data);
+ keptTris+=render.I.length/3;
+ b.names.push(s.name);append(b,render,s.part,s.side);
 }
 
 // Derived margin geometry is tracked separately from the named source structures.
@@ -463,7 +469,8 @@ function addNode(extras,P,I,more=[]){
 let pickTris=0;
 for(const [group,b] of buckets){
  const P=Float32Array.from(b.P),I=Uint32Array.from(b.I),J=Uint8Array.from(b.J),W=Float32Array.from(b.W);
- addNode({group,structures:b.names},P,I,[['NORMAL',Float32Array.from(b.N),'VEC3'],['COLOR_0',Float32Array.from(b.C),'VEC3'],['TEXCOORD_0',Float32Array.from(b.UV),'VEC2'],['JOINTS_0',J,'VEC4'],['WEIGHTS_0',W,'VEC4']]);
+ const regional=group==='chest' || group==='shoulders';
+ addNode({group,structures:b.names,...(regional?{fiberStudy:'chest-shoulders'}:{})},P,I,[['NORMAL',Float32Array.from(b.N),'VEC3'],['COLOR_0',Float32Array.from(b.C),'VEC3'],['TEXCOORD_0',Float32Array.from(b.UV),'VEC2'],['JOINTS_0',J,'VEC4'],['WEIGHTS_0',W,'VEC4']]);
  const {index,out:[p,j,w]}=compact(simplify(I,P,PICK_ERROR,.04),[{data:P,size:3,count:P.length/3},{data:J,size:4},{data:W,size:4}]);
  addNode({group,pick:true},p.data,index,[['JOINTS_0',j.data,'VEC4'],['WEIGHTS_0',w.data,'VEC4']]);pickTris+=index.length/3;
  if(verbose)console.log(group.padEnd(14),String(b.I.length/3).padStart(7),'triangles',b.names.length,'structures');

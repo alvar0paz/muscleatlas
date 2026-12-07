@@ -154,6 +154,7 @@ function plate(m){
  const i=muscles.indexOf(m),prev=muscles[(i+muscles.length-1)%muscles.length],next=muscles[(i+1)%muscles.length];
  const moves=movesFor(m),featured=exercises[m.exercise],coach=coaching[featured.motion],partners=worksWith(m);
  const supporting=featured.works.filter(id=>id!==m.id);
+ const fiberView={chest:'pectoral',shoulders:'deltoid'}[m.id];
  const entry=(k,n)=>{const ex=exercises[k];return `<article class="entry">
   <div class="entry-main">
    <p class="label red">${plateNo(m)}.${n} · ${movePath(k)}</p>
@@ -188,7 +189,7 @@ function plate(m){
  <figure class="figure">
   <div class="fig-head"><span class="label">Fig. 1 · ${esc(m.name)}</span>${viewToggle(!!m.back)}</div>
   ${stage({mode:'explore',muscle:m.id,supporting,back:!!m.back,callouts:[m.id,...supporting],poster:`/images/plates/${muscleSlug(m.id)}.webp`,label:`Anatomical model with the ${m.name.toLowerCase()} highlighted. Tap another muscle to open its plate.`})}
-  <figcaption class="fig-foot"><span class="key"><span class="sw sel"></span>${esc(m.name)}</span><span class="key"><span class="sw sup"></span>Supporting</span><span class="muted">Tap any muscle to open its plate.</span></figcaption>
+  <figcaption class="fig-foot"><span class="key"><span class="sw sel"></span>${esc(m.name)}</span><span class="key"><span class="sw sup"></span>Supporting</span>${fiberView?`<a href="/compare/chest-shoulders/#${fiberView}">Inspect the muscle fibers in 360°</a>`:'<span class="muted">Tap any muscle to open its plate.</span>'}</figcaption>
  </figure>
 </section>
 <section class="wrap section" id="movements">
