@@ -2,7 +2,9 @@
 // curves follow the fibers even as the exercise rig deforms the surface.
 import * as T from './vendor/three.module.min.js';
 import {deltoidPennation} from './deltoid-fibers.js';
-import {legFunctions, legAppearance, legTendonDirection} from './leg-tissue.js';
+import {armFunctions,armAppearance} from './arm-tissue.js';
+import {limbTendonDirection} from './limb-projection.js';
+import {legFunctions, legAppearance} from './leg-tissue.js';
 
 const fiberFunctions = `
 varying vec2 vBundleUV;
@@ -66,6 +68,10 @@ diffuseColor.rgb*=junction*(1.+.026*strand*tendon);
 
 export function fascicleMaterial(source, colors) {
   const leg=source.userData.fiberStudy==='thighs-calves';
+  const arm=source.userData.fiberStudy==='arms';
+  const limb=arm || leg;
+  const functions=arm ? armFunctions : leg ? legFunctions : '';
+  const appearance=arm ? armAppearance : leg ? legAppearance : fiberAppearance;
   const uniforms={
     uBase:{value:new T.Color(colors[0])}, uPale:{value:new T.Color(colors[1])},
     uRestMatrix:{value:source.matrixWorld.clone()}
@@ -73,24 +79,24 @@ export function fascicleMaterial(source, colors) {
   const material=new T.MeshPhysicalMaterial({
     vertexColors:true,side:T.DoubleSide,roughness:.52,ior:1.38,anisotropy:.53
   });
-  if(leg)material.defines={...material.defines,USE_UV1:''};
+  if(limb)material.defines={...material.defines,USE_UV1:''};
   material.userData.uniforms=uniforms;
-  material.customProgramCacheKey=()=>leg?'atlas-leg-fascicles-v1':'atlas-chest-shoulder-fascicles-v1';
+  material.customProgramCacheKey=()=>arm?'atlas-arm-fascicles-v1':leg?'atlas-leg-fascicles-v1':'atlas-chest-shoulder-fascicles-v1';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
 uniform mat4 uRestMatrix;
 varying vec2 vBundleUV;
 varying vec3 vRest;
-${leg ? 'varying float vCrossWidth;' : ''}`).replace('#include <begin_vertex>',`#include <begin_vertex>
+${limb ? 'varying float vCrossWidth;' : ''}`).replace('#include <begin_vertex>',`#include <begin_vertex>
 vBundleUV=vec2(uv.x,2.*uv.y);
-${leg ? 'vCrossWidth=uv1.x;' : ''}
+${limb ? 'vCrossWidth=uv1.x;' : ''}
 vRest=(uRestMatrix*vec4(position,1.)).xyz;`);
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n'+fiberFunctions+(leg ? legFunctions : ''))
-      .replace('#include <color_fragment>', leg ? legAppearance : fiberAppearance)
+      .replace('#include <common>', '#include <common>\n'+fiberFunctions+functions)
+      .replace('#include <color_fragment>', appearance)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-roughnessFactor=mix(.59-.10*film-.034*strand,.37-.055*film+.018*${leg ? 'collagen' : 'bundle'},tendon);`)
+roughnessFactor=mix(.59-.10*film-.034*strand,.37-.055*film+.018*${limb ? 'collagen' : 'bundle'},tendon);`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
 vec3 rx=cross(dy,normal), ry=cross(normal,dx);
@@ -101,7 +107,7 @@ vec3 transverse=rx*dFdx(across)+ry*dFdy(across);
 vec3 fiber=cross(normal,transverse);
 if(dot(fiber,fiber)<1e-26) fiber=cross(normal,abs(normal.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.));
 fiber=normalize(fiber);
-${leg ? legTendonDirection : ''}
+${limb ? limbTendonDirection : ''}
 tbn=mat3(fiber,normalize(cross(normal,fiber)),normal);`)
       .replace('#include <aomap_fragment>',`
 float tissueAO=pow(saturate(2.*vColor.r-1.),1./.85);

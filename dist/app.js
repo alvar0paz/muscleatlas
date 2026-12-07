@@ -1,4 +1,4 @@
-import {createViewer} from './viewer.js?v=thighs-calves-1';
+import {createViewer} from './viewer.js?v=arms-1';
 import {muscles,exercises,coaching} from './data.js';
 const $=id=>document.getElementById(id),regionNames={upper:'Upper body',core:'Core',lower:'Lower body'};
 let selected=muscles[0],filter='all',sheetOpen=false,viewer=null;

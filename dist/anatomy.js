@@ -1,4 +1,4 @@
-import {fascicleMaterial} from './fascicle-material.js';
+import {fascicleMaterial} from './fascicle-material.js?v=arms-1';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
@@ -24,7 +24,7 @@ export function muscleGroup(name,center){
  if(/adductor|gracilis|pectineus|sartorius/.test(n)&&center.y<2.1&&Math.abs(center.x)<.38)return 'adductors';
  if(/gastrocnemius|soleus|plantaris/.test(n))return 'calves';
  if(/tibialis anterior|extensor hallucis|fibularis/.test(n))return 'shins';
- if(/carpi|digitorum|pollicis|pronator|supinator|brachioradialis|palmaris/.test(n)&&center.y>1.35)return 'forearms';
+ if(/carpi|digitorum|pollicis|pronator|supinator|brachioradialis|palmaris|extensor indicis|extensor digiti minimi/.test(n)&&center.y>1.35)return 'forearms';
  return null;
 }
 // Rig segment each structure follows, from its name and bounding-box centre (baked by the build tool).
@@ -32,7 +32,7 @@ export function bodyPart(name,center){
  const n=name.toLowerCase();
  if(/gluteus maximus|gluteus medius/.test(n))return 'thigh';
  if(/humerus|brachii|brachialis|coracobrachialis|deltoid/.test(n))return 'arm';
- if(/radius|ulna|carpi|pronator|supinator|brachioradialis|palmaris/.test(n)&&center.y>1.4)return 'fore';
+ if(/radius|ulna|carpi|pronator|supinator|brachioradialis|palmaris|extensor indicis|extensor digiti minimi/.test(n)&&center.y>1.4)return 'fore';
  if(center.y<.16)return 'foot';
  if(center.y<.92&&!/femur/.test(n))return 'shin';
  if(/femur|vastus|rectus femoris|biceps femoris|semitendinosus|semimembranosus|sartorius|gracilis|adductor|pectineus|iliotibial/.test(n)&&center.y<2.1&&Math.abs(center.x)<.38)return 'thigh';
@@ -123,11 +123,11 @@ function frame(a,b,front=Z){
 export function bodyLoader(){return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);}
 export function createDisplayMaterial(source) {
  const id = source.userData.group;
- if (['chest-shoulders','thighs-calves'].includes(source.userData.fiberStudy)) return fascicleMaterial(source, palette.muscle);
+ if (['chest-shoulders','thighs-calves','arms'].includes(source.userData.fiberStudy)) return fascicleMaterial(source, palette.muscle);
  return tissueMaterial(id === 'skeleton' ? palette.bone : palette.muscle, id, source.matrixWorld);
 }
 export async function createBody(scene,source=null){
- const asset=source||await bodyLoader().loadAsync(new URL('./assets/body.glb?study=thighs-calves-1',import.meta.url).href);
+ const asset=source||await bodyLoader().loadAsync(new URL('./assets/body.glb?study=arms-1',import.meta.url).href);
  asset.scene.updateMatrixWorld(true);
  const root=new T.Group();scene.add(root);const bones=[],specs=rigBones(),index={},meshes=[],occluders=[],proxies=[],pickers=[];
  for(const sp of specs){index[sp.name]=bones.length;const o=new T.Bone();o.name=sp.name;o.matrixAutoUpdate=false;o.matrix.copy(frame(sp.a,sp.b));root.add(o);bones.push(o);}

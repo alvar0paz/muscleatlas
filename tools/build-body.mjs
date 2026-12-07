@@ -8,6 +8,8 @@
 import fs from 'node:fs';
 import {pectoralFibers} from './pectoral-fibers.mjs';
 import {deltoidFibers} from './deltoid-fibers.mjs';
+import {upperArmFibers} from './upper-arm-fibers.mjs';
+import {forearmFibers} from './forearm-fibers.mjs';
 import {thighFibers} from './thigh-fibers.mjs';
 import {calfFibers} from './calf-fibers.mjs';
 import {refineFiberChart, fiberStudyForGroup} from './refine-fiber-charts.mjs';
@@ -190,8 +192,9 @@ for(const s of structures){
  const simple=simplify(I,P,contour?ERROR*.72:ERROR,0,flags);
  // R: ambient occlusion relative to the tissue's brightest tint, softened for a clay finish.
  // G: 0 for muscle belly, 1 for tendon, fascia, bone and cartilage.
- const leg=thighFibers(s) || calfFibers(s);
- const surface=leg || pectoralFibers(s) || deltoidFibers(s);
+ const id=s.muscle ? muscleGroup(s.name,s.center) : null;
+ const limb=upperArmFibers(s) || (id==='forearms' && forearmFibers(s)) || thighFibers(s) || calfFibers(s);
+ const surface=limb || pectoralFibers(s) || deltoidFibers(s);
  const shade=new Float32Array(C.length),ref=tissueRef[s.tissue];
  for(let i=0;i<C.length;i+=3){
   const r=C[i],g=C[i+1],ao=Math.min(1,Math.max(C[i],C[i+1],C[i+2])/ref);
@@ -199,12 +202,12 @@ for(const s of structures){
   if(surface){shade[i+1]=Math.max(shade[i+1],surface.mask(P[i],P[i+1],P[i+2]));shade[i+2]=surface.code/255;}
  }
  const {index,out:[p,n,c]}=compact(simple,[{data:P,size:3,count:P.length/3},{data:N,size:3},{data:shade,size:3}]);
- const id=s.muscle?muscleGroup(s.name,s.center):null,b=bucket(id||(s.muscle?'other-muscle':'skeleton'));
+ const b=bucket(id||(s.muscle?'other-muscle':'skeleton'));
  // The deep pectoralis minor shares the chest draw call and uses its rest-position field.
  const data={P:p.data,N:n.data,C:c.data,I:index};
  if(id==='chest' && !surface)data.UV=new Float32Array(2*p.count);
- const render=surface ? refineFiberChart(data,surface,1,leg ? .0027 : undefined) : data;
- if(leg)render.crossUV=leg.crossCoordinates(render.P);
+ const render=surface ? refineFiberChart(data,surface,1,limb ? .0027 : undefined) : data;
+ if(limb)render.crossUV=limb.crossCoordinates(render.P);
  keptTris+=render.I.length/3;
  b.names.push(s.name);append(b,render,s.part,s.side);
 }
@@ -231,7 +234,7 @@ for(const [group,b] of buckets){
  const P=Float32Array.from(b.P),I=Uint32Array.from(b.I),J=Uint8Array.from(b.J),W=Float32Array.from(b.W);
  const fiberStudy=fiberStudyForGroup(group);
  const extraUV=b.crossUV.length ? [['TEXCOORD_1',Float32Array.from(b.crossUV),'VEC2']] : [];
- if(fiberStudy==='thighs-calves' && b.crossUV.length!==2*b.count)throw Error('Incomplete secondary fiber coordinates in '+group);
+ if((fiberStudy==='arms' || fiberStudy==='thighs-calves') && b.crossUV.length!==2*b.count)throw Error('Incomplete secondary fiber coordinates in '+group);
  if(fiberStudy && b.UV.length!==2*b.count)throw Error('Incomplete fiber coordinates in '+group);
  addNode({group,structures:b.names,...(fiberStudy?{fiberStudy}:{})},P,I,[...extraUV,...(fiberStudy?[['TEXCOORD_0',Float32Array.from(b.UV),'VEC2']]:[]),['NORMAL',Float32Array.from(b.N),'VEC3'],['COLOR_0',Float32Array.from(b.C),'VEC3'],['JOINTS_0',J,'VEC4'],['WEIGHTS_0',W,'VEC4']]);
  const {index,out:[p,j,w]}=compact(simplify(I,P,PICK_ERROR,.2),[{data:P,size:3,count:P.length/3},{data:J,size:4},{data:W,size:4}]);

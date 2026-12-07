@@ -27,7 +27,7 @@ Pages are plain HTML with all their text, so they read without JavaScript. `dist
 
 The app shows the licensed Écorché anatomical model, derived from BodyParts3D and Z-Anatomy. Muscles are grouped into 16 tappable exercise regions; selected and supporting regions receive distinct highlights. An anterior connective-tissue cutaway exposes the rectus abdominis.
 
-The display model, `dist/assets/body.glb` (about 1.04 MB, 131k triangles), is baked offline from the unchanged source `dist/assets/ecorche.glb` (14 MB, 1M triangles) by `tools/build-body.mjs`. The bake simplifies each structure, assigns blended skinning weights, merges structures into 18 draw groups, adds low-poly picking proxies, and compresses the result with meshopt. The skull, face, eyes and teeth, and the bones of the hands and feet, are replaced by smooth shells, with facial contours preserved on the head, and the muscles use muted anatomical red with ivory connective tissue. At runtime `dist/anatomy.js` only binds the baked meshes to the exercise skeleton.
+The display model, `dist/assets/body.glb` (about 1.09 MB, 132k triangles), is baked offline from the unchanged source `dist/assets/ecorche.glb` (14 MB, 1M triangles) by `tools/build-body.mjs`. The bake simplifies each structure, assigns blended skinning weights, merges structures into 18 draw groups, adds low-poly picking proxies, and compresses the result with meshopt. The skull, face, eyes and teeth, and the bones of the hands and feet, are replaced by smooth shells, with facial contours preserved on the head, and the muscles use muted anatomical red with ivory connective tissue. At runtime `dist/anatomy.js` only binds the baked meshes to the exercise skeleton.
 
 To rebuild the display model after changing the rig rules in `dist/anatomy.js`, run `npm install`, then `npm run build:body`. The build tools are development dependencies only; the site stays static.
 
@@ -151,4 +151,13 @@ Open `/compare/thighs-calves/` to turn the archived v17 and revised v18 left leg
 
 Two surface coordinates describe the grain on each of 19 source muscle structures per side. The renderer blends between their projections where a chart becomes compressed around a flank. A separate longitudinal grain follows the tendon sheets. Both the static study and the animated body sample the same rest-pose fields. The exercise GLB uses meshopt's octahedral normal encoding to stay within its download budget.
 
-Run `npm run build:body` for the exercise asset and `npm run build:study` for the whole-body and v18 regional assets. The archived v17 region was extracted from `dist/assets/body-study.glb` at commit `ac8d255` with `tools/extract-leg-study.mjs`. [Dissection references and adaptation credits](dist/assets/ATTRIBUTION.md)
+Run `npm run build:body` for the exercise asset and `npm run build:study` for the current whole-body and regional assets. The archived v17 region was extracted from `dist/assets/body-study.glb` at commit `ac8d255` with `tools/extract-leg-study.mjs`. [Dissection references and adaptation credits](dist/assets/ATTRIBUTION.md)
+
+
+### Upper-arm and forearm study
+
+Open `/compare/arms/` to rotate the previous v18 and revised v19 left arms together, from the scapula to the fingertips. The anterior and posterior arm presets isolate the muscle groups. The deep forearm preset exposes the long thumb and finger flexors and the two deep rotators. The pronator quadratus preset shows the short transverse muscle just above the wrist. The viewer has matched cameras, lights, magnification and dissection depth. Each preset can be shared by copying its URL.
+
+The body and the exercise rig carry separate surface coordinates for 31 named muscle structures per arm. The two biceps heads, three triceps heads and individual forearm muscles have distinct bundle directions and transitions into tendon. Cross-sections of the digital branches guide the grain below the wrist. Surface color, fine relief and reflectance are authored teaching details. The atlas credits link to the dissections and figures used for these decisions. [Dissection references](dist/assets/ATTRIBUTION.md)
+
+Run `npm run build:body` to regenerate the exercise figure and `npm run build:study` for the full-body and v19 regional assets. The v18 reference was extracted from the body study at commit `2ea2483` using `tools/extract-arm-study.mjs`. Released regional reference files stay pinned.

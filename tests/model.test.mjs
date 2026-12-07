@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as THREE from '../dist/vendor/three.module.min.js';
 import {createBody,pose,cycle,lengths} from '../dist/model.js';
-import {bodyLoader} from '../dist/anatomy.js';
+import {bodyLoader,rigBones} from '../dist/anatomy.js';
 import {muscles,exercises,coaching} from '../dist/data.js';
 const bytes=fs.readFileSync(new URL('../dist/assets/body.glb',import.meta.url));
 assert.ok(bytes.byteLength<1250000,'Refined body must stay within its 1.25 MB download budget');
@@ -328,7 +328,11 @@ for (const mesh of renderSources.filter(m => ['hand-muscle','other-muscle','fore
   const color = mesh.geometry.getAttribute('color');
   const position = mesh.geometry.getAttribute('position');
   for (let i = 0; i < color.count; i++) {
-    const handClass = Math.round(8 * color.getZ(i));
+    const code = Math.round(255 * color.getZ(i));
+    const longDigitalTendon = [169,170,171,172,177,178,179,180,181,182].includes(code);
+    const handClass = mesh.userData.fiberStudy === 'arms'
+      ? (code === 168 ? 8 : longDigitalTendon ? 1 : 0)
+      : Math.round(8 * color.getZ(i));
     if (handClass !== 1 && handClass !== 8) continue;
     mesh.localToWorld(point.fromBufferAttribute(position, i));
     if (point.y >= 1.73) continue;
@@ -424,3 +428,49 @@ for(const asset of [source,studyAsset]){
   }
 }
 console.log('PASS: 38 bilateral leg muscles with paired fiber fields and graded tendon masks at both levels of detail.');
+
+// The two releases use different muscle batching in the hand. In the exercise
+// mesh a small visible part of the thumb abductor shares the forearm draw call.
+for (const asset of [source, studyAsset]) {
+  const forearmCount = asset === source ? 24 : 23;
+  const bones=rigBones(), indexExtensorSides=new Set();
+  const armParts = {
+    biceps: [140,141,142,143], triceps: [144,145,146,147],
+    forearms: Array.from({length:forearmCount}, (_,i) => i+160)
+  };
+  for (const [group,codes] of Object.entries(armParts)) {
+    const mesh=asset.scene.getObjectByName(group);
+    assert.equal(mesh.userData.fiberStudy,'arms');
+    const {position,color,uv,uv1}=mesh.geometry.attributes;
+    assert.equal(position.count,uv.count);
+    assert.equal(position.count,uv1.count);
+    const measured=new Map(), p=new THREE.Vector3();
+    for (let i=0;i<position.count;i++) {
+      p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+      const code=Math.round(255*color.getZ(i));
+      assert.ok(codes.includes(code),'Unexpected muscle ID in '+group);
+      const key=code+'/'+Math.sign(p.x);
+      if (code===179 && p.y>1.88) {
+        const {skinWeight,skinIndex}=mesh.geometry.attributes;
+        const joint=skinIndex.getX(i);
+        assert.equal(bones[joint].name,'fore'+Math.sign(p.x),'Index extensor origin must move with its forearm');
+        assert.ok(skinWeight.getX(i)>.99);
+        indexExtensorSides.add(Math.sign(p.x));
+      }
+      const fields=[uv.getX(i),uv1.getX(i),uv.getY(i)];
+      assert.ok(Math.abs(uv1.getY(i)-fields[2])<.0005,'Paired arm charts disagree along a bundle');
+      const bounds=measured.get(key) ?? fields.map(()=>[1,0]);
+      fields.forEach((field,j)=>{
+        assert.ok(field>=0 && field<=1);
+        bounds[j]=[Math.min(bounds[j][0],field),Math.max(bounds[j][1],field)];
+      });
+      measured.set(key,bounds);
+    }
+    for (const code of codes) for (const side of [-1,1]) {
+      const bounds=measured.get(code+'/'+side);
+      assert.ok(bounds && bounds.every(([min,max])=>max-min>.001),'Missing arm fiber field '+code+' on side '+side);
+    }
+  }
+  assert.equal(indexExtensorSides.size,2,'Both index extensor origins are visible');
+}
+console.log('PASS: all upper-arm and forearm fiber charts survive bilateral skinning and mesh compression.');

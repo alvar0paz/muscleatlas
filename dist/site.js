@@ -16,7 +16,7 @@ async function mount(el){
  const figure=el.closest('figure')||document,status=el.querySelector('.stage-status');
  let viewer=null;
  try{
-  const {createViewer}=await import('/viewer.js?v=thighs-calves-1');
+  const {createViewer}=await import('/viewer.js?v=arms-1');
   const faces=[...figure.querySelectorAll('[data-face]')];
   const syncFaces=()=>faces.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.face==='back')===viewer.facingBack)));
   const demo=el.dataset.stage==='demo'?demoControls(figure):null,notes=callouts(el);

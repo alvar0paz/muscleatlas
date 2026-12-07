@@ -59,6 +59,7 @@ export function mountRestBody(scene, asset, anatomy, geometryFor = source => sou
     if (!geometry) return;
     const mesh = new Mesh(geometry, anatomy.createDisplayMaterial(source));
     mesh.name = source.userData.group;
+    mesh.userData = source.userData;
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(source.matrixWorld);
     mesh.castShadow = true;

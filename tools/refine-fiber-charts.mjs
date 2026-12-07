@@ -1,6 +1,7 @@
 // Both authored GLBs group by exercise muscle. Historical bakes omitted this
 // marker, so the viewer can still render them with their original materials.
 export function fiberStudyForGroup(group) {
+  if (['biceps','triceps','forearms'].includes(group)) return 'arms';
   if (['quads','hamstrings','adductors','calves'].includes(group)) return 'thighs-calves';
   if (group==='chest' || group==='shoulders') return 'chest-shoulders';
   return null;

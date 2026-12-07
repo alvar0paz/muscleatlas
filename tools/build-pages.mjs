@@ -156,6 +156,7 @@ function plate(m){
  const supporting=featured.works.filter(id=>id!==m.id);
  const fiberView={
   chest:'chest-shoulders/#pectoral',shoulders:'chest-shoulders/#deltoid',
+  biceps:'arms/#biceps',triceps:'arms/#triceps',forearms:'arms/#flexors',
   quads:'thighs-calves/#anterior-thigh',hamstrings:'thighs-calves/#posterior-thigh',
   adductors:'thighs-calves/#medial-thigh',calves:'thighs-calves/#calf'
  }[m.id];
