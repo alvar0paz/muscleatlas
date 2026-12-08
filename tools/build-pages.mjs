@@ -65,6 +65,24 @@ const fit = (text) => {
 };
 const tags = (ex) =>
   `<ul class="tags">${list([ex.reps, ex.level, ex.equipment || 'No equipment'], (t) => `<li>${esc(t)}</li>`)}</ul>`;
+// The header on every page, the comparison pages included (tests/pages.test.mjs keeps their copy
+// identical). The search box stays hidden until search.js runs, so it is never a dead control.
+export const SITE_HEADER = `<header class="site-head">
+ <div class="wrap head-row">
+  <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Muscle Atlas</a>
+  <nav aria-label="Site"><ul class="nav">
+   <li><a href="/#plates">Plates</a></li>
+   <li><a href="/#movements">Movements</a></li>
+   <li><a href="/compare/">3D studies</a></li>
+   <li><a href="/about/">How it works</a></li>
+  </ul></nav>
+  <div class="search" data-search hidden>
+   <input type="search" placeholder="Search muscles and movements" aria-label="Search muscles and movements" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+   <ul class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></ul>
+  </div>
+ </div>
+</header>`;
+
 const LINKS = `<script type="application/json" id="atlas-links">${JSON.stringify(Object.fromEntries(muscles.map((m) => [m.id, musclePath(m.id)])))}</script>`;
 
 // A section's title row; `title` and `note` are HTML.
@@ -74,7 +92,7 @@ const sectionHead = (title, note) =>
 // the current one through data-phase-item.
 const phaseList = (cues, { player }) =>
   `<ol class="phases">${list(cues, (cue, n) => `<li${player ? ` data-phase-item="${n}"` : n === 1 ? ' class="key-phase"' : ''}><span class="d">${n + 1} · ${PHASES[n].name}</span><span>${esc(cue)}</span></li>`)}</ol>`;
-// The data keeps the 'Avoid ' prefix for the explorer; here the red label says it.
+// The data's avoid cues start with 'Avoid '; here the red label says it.
 const avoidNote = (text) =>
   `<p class="avoid"><span class="red">Avoid ·</span> ${esc(text.replace(/^Avoid /, ''))}</p>`;
 const moveChips = (keys) =>
@@ -120,19 +138,11 @@ ${GENERATED}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap">
 <link rel="stylesheet" href="/site.css">
+<script type="module" src="/search.js?v=atlas-refactor-1"></script>
 ${viewer ? `<script type="module" src="/site.js?v=atlas-refactor-1"></script>\n` : ''}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-head">
- <div class="wrap head-row">
-  <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Muscle Atlas</a>
-  <nav aria-label="Site"><ul class="nav">
-   <li><a href="/#plates">Plates</a></li>
-   <li><a href="/#movements">Movements</a></li>
-   <li><a href="/about/">How it works</a></li>
-  </ul></nav>
- </div>
-</header>
+${SITE_HEADER}
 <main id="main">
 ${body}
 </main>
@@ -339,6 +349,7 @@ function movement(k) {
   <div class="player-bar">
    <button type="button" class="play" data-play aria-label="Pause animation">Pause</button>
    <div class="seg phase-btns" role="group" aria-label="Jump to phase">${list(PHASES, ({ name }, n) => `<button type="button" data-phase="${n}">${n + 1} · ${name}</button>`)}</div>
+   <input type="range" class="scrub" data-scrub min="0" max="1000" value="0" aria-label="Position in the repetition">
    <button type="button" class="toggle" data-speed>1×</button>
   </div>
   <p class="joint muted" data-joint-readout aria-live="off"></p>
@@ -382,8 +393,7 @@ function about() {
  <h1 class="d display"${fit('How it works')}>How it works</h1>
  <p class="lede">Each of the ${muscles.length} muscle groups has a plate: what the muscle does, the bodyweight movements that train it, and how to do them. Each movement has a page with an animated 3D demonstration you can pause, slow down, and study phase by phase.</p>
  <h2 class="d">Using the model</h2>
- <p>On a plate, drag the body to turn it and tap any muscle to open its plate. On a movement page, play or pause, jump to Setup, Move, Hold or Return, change the camera, slow it to 0.5× or 0.25×, and turn the joint guides on or off. Angle readouts describe the illustrated pose; they are not targets for you.</p>
- <p>Prefer the original single-screen explorer? <a href="/explore/">It is still here</a>.</p>
+ <p>Search for any muscle or movement from the box in the header. On a plate, drag the body to turn it and tap any muscle to open its plate. On a movement page, play or pause, drag the slider through the repetition, jump to Setup, Move, Hold or Return, change the camera, slow it to 0.5× or 0.25×, and turn the joint guides on or off. Angle readouts describe the illustrated pose; they are not targets for you.</p>
  <h2 class="d">What it can and cannot tell you</h2>
  <p>The atlas covers ${muscles.length} major muscle groups, not every anatomical muscle. The movement rig is illustrative animation, not motion capture, clinical validation or personalized form assessment, and the demonstrations have not been reviewed by a movement professional. Equipment-free pulling offers limited resistance for the back and biceps. Start with a comfortable range and stop if a movement hurts.</p>
  <p>General technique reference: <a href="https://www.acefitness.org/resources/everyone/exercise-library/">ACE Exercise Library</a>.</p>
@@ -407,6 +417,24 @@ function notFound() {
 </section>`,
   };
 }
+
+// /explore/ held the original single-screen explorer; its features now live in the pages, so the
+// address forwards to the home page for old links and bookmarks.
+const redirect = (to, siteUrl) => `<!DOCTYPE html>
+${GENERATED}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Muscle Atlas</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="${siteUrl}${to}">
+<meta http-equiv="refresh" content="0; url=${to}">
+</head>
+<body>
+<p>The explorer is now part of the atlas: <a href="${to}">open Muscle Atlas</a>.</p>
+</body>
+</html>
+`;
 
 function sitemap(siteUrl) {
   const urls = ['/', '/about/', ...muscles.map((m) => musclePath(m.id)), ...moveKeys.map(movePath)];
@@ -432,6 +460,7 @@ export function pages({ siteUrl = SITE_URL } = {}) {
   };
   const specs = [home(), about(), notFound(), ...muscles.map(plate), ...moveKeys.map(movement)];
   for (const spec of specs) add(fileFor(spec.path), page({ ...spec, siteUrl }));
+  add('explore/index.html', redirect('/', siteUrl));
   add('sitemap.xml', sitemap(siteUrl));
   add('robots.txt', robots(siteUrl));
   return out;

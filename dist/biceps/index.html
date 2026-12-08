@@ -24,6 +24,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap">
 <link rel="stylesheet" href="/site.css">
+<script type="module" src="/search.js?v=atlas-refactor-1"></script>
 <script type="module" src="/site.js?v=atlas-refactor-1"></script>
 </head>
 <body>
@@ -34,8 +35,13 @@
   <nav aria-label="Site"><ul class="nav">
    <li><a href="/#plates">Plates</a></li>
    <li><a href="/#movements">Movements</a></li>
+   <li><a href="/compare/">3D studies</a></li>
    <li><a href="/about/">How it works</a></li>
   </ul></nav>
+  <div class="search" data-search hidden>
+   <input type="search" placeholder="Search muscles and movements" aria-label="Search muscles and movements" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+   <ul class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></ul>
+  </div>
  </div>
 </header>
 <main id="main">

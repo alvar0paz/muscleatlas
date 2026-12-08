@@ -6,11 +6,11 @@
 // - `muscles` order is the plate numbering (plate 01 is chest, plate 16 is shins). It also orders
 //   the plate pager, the index columns and the sitemap. Keep each region's muscles contiguous.
 // - `movements` key order is the listing order: a plate's entries after its featured movement,
-//   the 'Also for' chips, the sitemap and the explorer's menus and search results.
+//   the 'Also for' chips, the sitemap and the header search results.
 // Muscle ids are the group names baked into assets/body.glb (anatomy.js muscleGroup): never
 // rename one. Slugs are public URLs and image filenames: changing one moves a published page.
 
-// Body regions in column order (home index, explorer).
+// Body regions in column order (home index, search hints).
 export const REGIONS = [
   { id: 'upper', name: 'Upper body' },
   { id: 'core', name: 'Core' },
@@ -18,12 +18,12 @@ export const REGIONS = [
 ];
 
 // The phases of every repetition, in order: `name` labels the pages' phase lists and player
-// buttons, `caption` is the explorer's stage label.
+// buttons.
 export const PHASES = [
-  { name: 'Setup', caption: 'SETUP' },
-  { name: 'Move', caption: 'MOVE WITH CONTROL' },
-  { name: 'Hold', caption: 'PAUSE & FEEL' },
-  { name: 'Return', caption: 'RETURN SLOWLY' },
+  { name: 'Setup' },
+  { name: 'Move' },
+  { name: 'Hold' },
+  { name: 'Return' },
 ];
 
 // One record per selectable muscle group. `featured` is the movement key shown first on its
@@ -184,8 +184,8 @@ export const muscles = [
 
 // One record per movement. `motion` is its animation in motion.js; `camera` ('side', 'front' or
 // 'angle', the 3/4 view) and `joint` set the player's starting view and angle guide; `works`
-// lists the muscles it trains, main muscle first; `cues` has one line per phase; `avoid` keeps
-// its 'Avoid ' prefix because the explorer shows it whole.
+// lists the muscles it trains, main muscle first; `cues` has one line per phase; `avoid` starts
+// with 'Avoid ', which the pages replace with their red label.
 export const movements = {
   pushup: {
     slug: 'knee-push-up',

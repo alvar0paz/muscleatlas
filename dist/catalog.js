@@ -1,9 +1,15 @@
-// Lookups derived from data.js, shared by the explorer (browser) and the build tools (Node).
-// Pure functions of the content: no DOM, no Node APIs, no URLs or file paths (those are
-// tools/site-model.mjs). Plate numbers and listing orders come from the order of data.js.
+// Lookups derived from data.js, shared by the pages' scripts (browser) and the build tools (Node).
+// Pure functions of the content: no DOM and no Node APIs. Page addresses live here because the
+// header search links to them; image paths and the origin are tools/site-model.mjs. Plate numbers
+// and listing orders come from the order of data.js.
 import { REGIONS, muscles, movements } from './data.js?v=atlas-refactor-1';
 
 export const muscleById = Object.fromEntries(muscles.map((m) => [m.id, m]));
+
+/** A muscle's plate address, e.g. '/chest/'. */
+export const musclePath = (id) => `/${muscleById[id].slug}/`;
+/** A movement's page address, e.g. '/movements/knee-push-up/'. */
+export const movePath = (key) => `/movements/${movements[key].slug}/`;
 
 /** A muscle's plate number, two digits: '01' for the first muscle in data.js. */
 export const plateNo = (id) => String(muscles.findIndex((m) => m.id === id) + 1).padStart(2, '0');
@@ -59,7 +65,7 @@ export const mainMuscle = (key) => movements[key].works[0];
 const SEARCH_LIMIT = 8;
 
 /**
- * The explorer's search, case-insensitive on the trimmed query: the muscles whose name, Latin
+ * The header search, case-insensitive on the trimmed query: the muscles whose name, Latin
  * name or region id contains it, then the movements whose name does, each in data.js order, at
  * most SEARCH_LIMIT in all. An empty query matches nothing.
  * @param {string} query

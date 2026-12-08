@@ -160,6 +160,74 @@ button {
   padding-block: 12px;
   text-decoration: none;
 }
+/* Header search (search.js) */
+.search {
+  position: relative;
+  flex: 0 1 300px;
+}
+.search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--ink);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--ink);
+  font: 400 15px/1.2 var(--body);
+}
+.search input::placeholder {
+  color: var(--muted);
+}
+.search-results {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max(100%, 320px);
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--ink);
+  border-radius: var(--r);
+  box-shadow: 0 12px 28px #1b16142e;
+}
+.search-results [role='option'] {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 0 10px;
+  padding: 8px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.search-results .tag {
+  grid-row: span 2;
+  padding-top: 3px;
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.search-results .name {
+  font-weight: 600;
+}
+.search-results .hint,
+.search-results .empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+.search-results .empty {
+  padding: 8px 10px;
+}
+.search-results [aria-selected='true'] {
+  background: var(--ink);
+  color: var(--panel);
+}
+.search-results [aria-selected='true'] .tag,
+.search-results [aria-selected='true'] .hint {
+  color: var(--foot-text);
+}
 .site-foot {
   background: var(--ink);
   color: var(--bone);
@@ -699,6 +767,14 @@ button {
 .play:hover {
   background: var(--red-deep);
 }
+.scrub {
+  flex: 1 1 160px;
+  min-width: 120px;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--red);
+  cursor: pointer;
+}
 .phase-btns button[aria-pressed='true'] {
   background: var(--red);
 }
@@ -757,6 +833,14 @@ button {
 }
 
 @media (max-width: 640px) {
+  .nav {
+    gap: 0 16px;
+    font-size: 14px;
+  }
+  .search {
+    flex-basis: 100%;
+    padding-bottom: 8px;
+  }
   .facts {
     grid-template-columns: 1fr;
     gap: 10px;

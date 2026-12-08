@@ -602,10 +602,5 @@ export async function createBody(scene, gltf = null) {
     return out;
   }
 
-  return {
-    root, muscleMeshes, renderMeshes, update, pick, highlight, muscleCentres,
-    // Earlier exercise viewers import createBody through model.js and read these properties.
-    meshes: muscleMeshes, occluders: renderMeshes, skeleton,
-    structureCount: renderMeshes.reduce((sum, mesh) => sum + mesh.userData.structures.length, 0),
-  };
+  return { root, muscleMeshes, renderMeshes, update, pick, highlight, muscleCentres };
 }

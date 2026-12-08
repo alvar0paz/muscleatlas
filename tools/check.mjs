@@ -1,7 +1,7 @@
 // Parses every hand-written module with `node --check`, one file per run (given several files,
 // node checks only the first): the browser modules in dist/ (not the third-party dist/vendor/),
 // tools/*.mjs, tests/*.mjs and the inline module of tools/capture.html. It catches syntax errors
-// in files no test imports, such as site.js, app.js and the build tools. `npm test` runs it first.
+// in files no test imports, such as site.js, search.js and the build tools. `npm test` runs it first.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

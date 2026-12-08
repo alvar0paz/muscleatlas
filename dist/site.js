@@ -12,7 +12,8 @@
 //   labelled muscle id, the plate's own muscle first.
 // - In the figure: button[data-face] ("front" | "back") on plates; on demos button[data-play],
 //   button[data-speed], button[data-guides], [data-joint-readout], button[data-phase] (0-3) and
-//   button[data-view] (a setCamera() view). Anywhere on the page, li[data-phase-item] (0-3).
+//   button[data-view] (a setCamera() view), input[data-scrub] (0-1000 through the repetition).
+//   Anywhere on the page, li[data-phase-item] (0-3).
 // The stage gets data-ready once the live model shows, or data-failed if it cannot load.
 const links = JSON.parse(document.getElementById('atlas-links')?.textContent || '{}');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -109,8 +110,10 @@ function demoControls(figure, nextSpeed) {
   const phaseBtns = [...figure.querySelectorAll('[data-phase]')];
   const phaseItems = qa('[data-phase-item]');
   const views = [...figure.querySelectorAll('[data-view]')];
+  const scrub = q('[data-scrub]');
   let viewer = null;
   let shown = -1;
+  let scrubbing = false;
   const playLabel = () => {
     play.textContent = viewer.playing ? 'Pause' : 'Play';
     play.setAttribute('aria-label', viewer.playing ? 'Pause animation' : 'Play animation');
@@ -136,6 +139,14 @@ function demoControls(figure, nextSpeed) {
           views.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         };
       }
+      // Dragging the slider pauses on the chosen moment; the player follows it from there.
+      scrub.oninput = () => {
+        viewer.seek(Number(scrub.value) / 1000);
+        viewer.playing = false;
+        playLabel();
+      };
+      scrub.onpointerdown = () => (scrubbing = true);
+      scrub.onpointerup = scrub.onpointercancel = () => (scrubbing = false);
       speed.onclick = () => {
         viewer.speed = nextSpeed(viewer.speed);
         speed.textContent = viewer.speed + '×';
@@ -147,9 +158,11 @@ function demoControls(figure, nextSpeed) {
         readout.hidden = !viewer.guides;
       };
     },
-    // Called every frame: touch the page only when the phase or the readout changes.
-    frame({ state, jointText }) {
+    // Called every frame: the slider follows the clock; the phase marks and the readout change the
+    // page only when they change.
+    frame({ state, jointText, progress }) {
       if (!state) return;
+      if (!scrubbing) scrub.value = String(Math.round((progress % 1) * 1000));
       if (state.phase !== shown) {
         shown = state.phase;
         phaseBtns.forEach((b) =>

@@ -3,18 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f1eb">
+  <meta name="theme-color" content="#f3efe8">
   <title>Body model comparison · Muscle Atlas</title>
-  <link rel="icon" href="../favicon.svg">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="./compare.css?study=arms-1">
+  <script type="module" src="/search.js?v=atlas-refactor-1"></script>
 </head>
 <body>
-  <header class="masthead">
-    <div class="frame masthead-inner"><a class="brand" href="../"><span class="brand-mark"></span>Muscle Atlas</a><a class="atlas-link" href="../explore/">Explore the atlas</a></div>
-  </header>
-  <main class="frame">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+ <div class="wrap head-row">
+  <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Muscle Atlas</a>
+  <nav aria-label="Site"><ul class="nav">
+   <li><a href="/#plates">Plates</a></li>
+   <li><a href="/#movements">Movements</a></li>
+   <li><a href="/compare/">3D studies</a></li>
+   <li><a href="/about/">How it works</a></li>
+  </ul></nav>
+  <div class="search" data-search hidden>
+   <input type="search" placeholder="Search muscles and movements" aria-label="Search muscles and movements" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+   <ul class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden></ul>
+  </div>
+ </div>
+</header>
+<div class="wrap crumbs study-row">
+ <nav class="studies" aria-label="3D studies">
+  <p class="label muted">3D studies</p>
+  <ul class="study-links">
+   <li><a href="/compare/" aria-current="page">Whole body</a></li>
+   <li><a href="/compare/arms/">Arms</a></li>
+   <li><a href="/compare/chest-shoulders/">Chest and shoulders</a></li>
+   <li><a href="/compare/thighs-calves/">Thighs and calves</a></li>
+   <li><a href="/compare/face/">Face</a></li>
+   <li><a href="/compare/hand/">Hand</a></li>
+   <li><a href="/compare/foot/">Foot</a></li>
+   <li><a href="/compare/forefoot/">Big toe joint</a></li>
+   <li><a href="/compare/sesamoid-ligament/">Sesamoid ligament</a></li>
+  </ul>
+ </nav>
+</div>
+  <main id="main" class="wrap study">
     <div class="heading">
-      <h1>Body model comparison</h1>
+      <h1 class="d">Body model comparison</h1>
       <p>Rotate both models together or select a region to inspect it up close. Study the <a href="./arms/">upper arms and forearms</a>, <a href="./thighs-calves/">thighs and calves</a>, <a href="./chest-shoulders/">chest and shoulders</a>, <a href="./face/">face</a>, <a href="./hand/">hand</a>, <a href="./foot/">foot</a>, <a href="./forefoot/">big toe joint</a> or <a href="./sesamoid-ligament/">intersesamoid ligament</a> in detail.</p>
     </div>
     <nav class="regions" aria-label="Inspection region">
@@ -39,8 +75,20 @@
         <button id="reset" type="button" disabled>Reset view</button>
       </div>
     </section>
-    <footer><a href="../assets/ATTRIBUTION.md">Anatomical model credits</a><span>BodyParts3D · Z-Anatomy · Écorché</span></footer>
+    <p class="study-credits"><a href="/assets/ATTRIBUTION.md">Anatomical model credits</a><span>BodyParts3D · Z-Anatomy · Écorché</span></p>
   </main>
+<footer class="site-foot">
+ <div class="wrap foot-row">
+  <div class="foot-main">
+   <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Muscle Atlas</a>
+   <p>Illustrative animation, not motion capture or personalized form assessment. Start with a comfortable range and stop if a movement hurts.</p>
+  </div>
+  <div class="foot-side">
+   <p>Anatomy: Écorché, based on BodyParts3D and Z-Anatomy. <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+   <p><a href="/about/#credits">Credits and model downloads</a></p>
+  </div>
+ </div>
+</footer>
   <script type="module" src="./compare.js?study=arms-1"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
 // The generated pages: up to date with data.js, one per muscle and movement at its slug, every
 // internal link, #fragment and asset resolves, no page depends on relative paths, nothing generated
 // is left over in dist/, the posters and share cards have their declared sizes, the legend swatches
-// match the 3D highlight colours, and the explorer preloads exactly the modules it imports.
+// match the 3D highlight colours, every page shares the header, and the retired /explore/ forwards
+// home.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -9,13 +10,15 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { palette } from '../dist/anatomy.js';
 import { muscles, movements } from '../dist/data.js';
-import { GENERATED_MARKER, pages } from '../tools/build-pages.mjs';
+import { GENERATED_MARKER, SITE_HEADER, pages } from '../tools/build-pages.mjs';
 import { CAPTURE_SCALE, SHARE, SITE_URL, figures } from '../tools/site-model.mjs';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const out = pages({ siteUrl: SITE_URL });
-const htmlPages = Object.entries(out).filter(([file]) => file.endsWith('.html'));
-const explorer = fs.readFileSync(path.join(DIST, 'explore/index.html'), 'utf8');
+// The redirect at explore/index.html is not a page; the retired-explorer tests cover it.
+const htmlPages = Object.entries(out).filter(
+  ([file]) => file.endsWith('.html') && file !== 'explore/index.html',
+);
 
 // Resolve a root-relative URL to a file in dist/, as a static host would.
 function target(url) {
@@ -121,47 +124,30 @@ describe('comparison links', () => {
   });
 });
 
-describe('explorer page', () => {
-  it('uses root-relative paths to files that exist', () => {
-    for (const [, url] of explorer.matchAll(/(?:href|src)="([^"]*)"/g)) {
-      if (isExternal(url)) continue;
-      assert.ok(url.startsWith('/') && isFile(target(url)), `explore/index.html: bad path ${url}`);
-    }
+describe('retired explorer', () => {
+  it('/explore/ forwards to the home page and is kept out of search results', () => {
+    const html = out['explore/index.html'];
+    assert.match(html, /<meta http-equiv="refresh" content="0; url=\/">/);
+    assert.match(html, /<meta name="robots" content="noindex">/);
+    assert.ok(!fs.existsSync(path.join(DIST, 'app.js')), 'dist/app.js is the old explorer: delete it');
   });
 
-  it('modulepreloads exactly the modules its script statically imports', () => {
-    // Root-relative URL (no query) of each module statically imported by the module at `url`.
-    const STATIC_IMPORT = /\b(?:import|export)\s*(?:[^'";]*?\bfrom\s*)?['"]([^'"\n]+)['"]/g;
-    const importsOf = (url) =>
-      [...fs.readFileSync(target(url), 'utf8').matchAll(STATIC_IMPORT)].map(
-        ([, specifier]) => {
-          const imported = new URL(specifier, `https://site${url}`);
-          return imported.pathname + imported.search;
-        },
-      );
-    const entry = explorer.match(/<script type="module" src="([^"]+)"/)?.[1];
-    assert.ok(entry, 'explore/index.html has no module script');
-    const graph = new Set();
-    const pending = importsOf(entry);
-    while (pending.length) {
-      const url = pending.pop();
-      if (graph.has(url)) continue;
-      graph.add(url);
-      pending.push(...importsOf(url));
+  it('no page links to /explore/', () => {
+    for (const file of walk(DIST).filter((f) => f.endsWith('.html'))) {
+      if (relative(file) === 'explore/index.html') continue;
+      assert.ok(!/href="[^"]*explore\//.test(fs.readFileSync(file, 'utf8')), `${relative(file)} links to /explore/`);
     }
-    graph.delete(entry);
-    const preloads = new Set(
-      [...explorer.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => href),
-    );
-    const missing = [...graph].filter((url) => !preloads.has(url));
-    const extra = [...preloads].filter((url) => !graph.has(url));
-    assert.deepEqual(
-      { missing, extra },
-      { missing: [], extra: [] },
-      'explore/index.html modulepreloads: ' +
-        `imported but not preloaded ${missing.join(', ') || '-'}; ` +
-        `preloaded but not imported ${extra.join(', ') || '-'}`,
-    );
+  });
+});
+
+describe('header', () => {
+  it('every page, the model studies included, has the same header and loads the search', () => {
+    for (const file of walk(DIST).filter((f) => f.endsWith('.html'))) {
+      const html = fs.readFileSync(file, 'utf8');
+      if (relative(file) === 'explore/index.html') continue;
+      assert.ok(html.includes(SITE_HEADER), `${relative(file)} does not have the site header`);
+      assert.match(html, /<script type="module" src="\/search\.js[^"]*"><\/script>/, relative(file));
+    }
   });
 });
 

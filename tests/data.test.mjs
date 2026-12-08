@@ -1,5 +1,5 @@
 // The content in data.js: every reference resolves, every address is unique and cannot shadow a
-// hand-written path, and each record holds what the pages, the explorer and the viewer read.
+// hand-written path, and each record holds what the pages, the search and the viewer read.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHASES, REGIONS, muscles, movements } from '../dist/data.js';

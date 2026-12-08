@@ -3,13 +3,13 @@
 // capture-images.mjs renders them into posters and share cards, so a poster always shows the
 // view its live figure starts from. Knows no HTML and no browser.
 import { muscles, movements } from '../dist/data.js';
-import { mainMuscle, muscleById } from '../dist/catalog.js';
+import { mainMuscle, movePath, muscleById, musclePath } from '../dist/catalog.js';
 
 /** The canonical origin, written into canonical links, og: tags, the sitemap and robots.txt. */
 export const SITE_URL = 'https://muscleatlas.tnkoo.com';
 
-export const musclePath = (id) => `/${muscleById[id].slug}/`;
-export const movePath = (key) => `/movements/${movements[key].slug}/`;
+// Page addresses are in catalog.js, which the browser's search shares; re-exported for the tools.
+export { movePath, musclePath };
 
 /**
  * Root-relative address of a figure's poster. `kind` is 'home', 'plate' (key = muscle id) or

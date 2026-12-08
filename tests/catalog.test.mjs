@@ -1,6 +1,6 @@
-// The lookups in catalog.js that the pages and the explorer derive from data.js: plate numbers,
+// The lookups in catalog.js that the pages and their scripts derive from data.js: plate numbers,
 // each muscle's movements and partners, a movement's main muscle, region plate ranges and the
-// explorer's search. The expected tables are what the site shows today.
+// header search. The expected tables are what the site shows today.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as catalog from '../dist/catalog.js';
@@ -123,8 +123,8 @@ describe('mainMuscle', () => {
   });
 });
 
-// searchAtlas belongs to the explorer; skipped if the module no longer exports it.
-describe('searchAtlas', { skip: !catalog.searchAtlas && 'catalog.js has no searchAtlas' }, () => {
+// searchAtlas is the header search (dist/search.js).
+describe('searchAtlas', () => {
   const search = (query) =>
     catalog.searchAtlas(query).map((hit) => [hit.muscleId, hit.movementKey]);
 
