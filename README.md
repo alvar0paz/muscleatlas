@@ -4,8 +4,9 @@ A static atlas of 16 muscle groups and 22 bodyweight movements, built around an 
 anatomical model. Each muscle has a plate and each movement has a page with a 3D demonstration.
 Pages are plain HTML with all their text, so they read without JavaScript; `dist/site.js` mounts
 the 3D viewer into each figure, over a still poster that stays when WebGL is unavailable, and
-`dist/search.js` runs the header search on every page. Hosting publishes `dist/` as committed
-(`.openai/hosting.json`) at https://muscleatlas.tnkoo.com, so generated files are committed too.
+`dist/search.js` runs the header search on every page. Cloudflare Pages (project `muscleatlas`)
+publishes `dist/` as committed at https://muscleatlas.tnkoo.com on every push to `main`, with no
+build step, so generated files are committed too. GitHub Actions runs `npm test` on every push.
 
 | Address | Page |
 | --- | --- |
