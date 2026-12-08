@@ -4,8 +4,8 @@
 // knows nothing about the page around it: pages talk to it through the object createViewer
 // returns and the onPick / onView / onFrame callbacks.
 import * as THREE from './vendor/three.module.min.js';
-import { createBody } from './anatomy.js';
-import { MOTIONS, cycle, jointAngle, phaseStart, pose, repSeconds } from './motion.js';
+import { createBody } from './anatomy.js?v=atlas-refactor-1';
+import { MOTIONS, cycle, jointAngle, phaseStart, pose, repSeconds } from './motion.js?v=atlas-refactor-1';
 
 // Camera yaw around the body, in radians: 0 looks at its front, PI at its back. The resting front
 // view is turned a little to the side: the plates start there and their posters show it.

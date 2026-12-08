@@ -26,9 +26,14 @@ function target(url) {
 const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
 const idsIn = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 // The ids on the page a URL leads to; generated pages are read from pages().
-const idsAt = (url) => {
+const anchorsAt = (url) => {
   const file = target(url);
-  return idsIn(out[path.relative(DIST, file)] ?? fs.readFileSync(file, 'utf8'));
+  const html = out[path.relative(DIST, file)] ?? fs.readFileSync(file, 'utf8');
+  const anchors = idsIn(html);
+  if (url.startsWith('/compare/')) {
+    for (const [, preset] of html.matchAll(/<button\b[^>]*\sdata-region="([^"]+)"/g)) anchors.add(preset);
+  }
+  return anchors;
 };
 const isExternal = (url) => /^(https?:|mailto:|#)/.test(url);
 const walk = (dir) =>
@@ -83,7 +88,7 @@ describe('page structure and links', () => {
         assert.ok(isFile(target(url)), `${file} links to ${url}, which does not exist`);
         const hash = url.split('#')[1];
         if (hash !== undefined) {
-          assert.ok(idsAt(url).has(hash), `${file} links to ${url}, but that page has no #${hash}`);
+          assert.ok(anchorsAt(url).has(hash), `${file} links to ${url}, but that page has no #${hash}`);
         }
       }
       const ids = idsIn(html);
@@ -92,6 +97,28 @@ describe('page structure and links', () => {
       }
     });
   }
+});
+
+describe('comparison links', () => {
+  it('recognizes viewer presets alongside ordinary HTML anchors', () => {
+    const arms = anchorsAt('/compare/arms/');
+    assert.ok(arms.has('biceps') && arms.has('stage'));
+    assert.ok(!arms.has('bicep'));
+    assert.ok(!anchorsAt('/about/').has('biceps'));
+  });
+
+  it('resolves relative navigation, assets and presets in each comparison', () => {
+    for (const file of walk(path.join(DIST, 'compare')).filter((name) => name.endsWith('.html'))) {
+      const base = new URL('/' + relative(file), SITE_URL);
+      const html = fs.readFileSync(file, 'utf8');
+      for (const [, value] of html.matchAll(/(?:href|src)="([^"]*)"/g)) {
+        const url = new URL(value, base);
+        if (url.origin !== base.origin) continue;
+        assert.ok(isFile(target(url.pathname)), relative(file) + ' links to ' + value);
+        if (url.hash) assert.ok(anchorsAt(url.pathname).has(url.hash.slice(1)), value);
+      }
+    }
+  });
 });
 
 describe('explorer page', () => {
@@ -107,9 +134,12 @@ describe('explorer page', () => {
     const STATIC_IMPORT = /\b(?:import|export)\s*(?:[^'";]*?\bfrom\s*)?['"]([^'"\n]+)['"]/g;
     const importsOf = (url) =>
       [...fs.readFileSync(target(url), 'utf8').matchAll(STATIC_IMPORT)].map(
-        ([, specifier]) => new URL(specifier, `https://site${url}`).pathname,
+        ([, specifier]) => {
+          const imported = new URL(specifier, `https://site${url}`);
+          return imported.pathname + imported.search;
+        },
       );
-    const entry = explorer.match(/<script type="module" src="([^"]+)"/)?.[1].split('?')[0];
+    const entry = explorer.match(/<script type="module" src="([^"]+)"/)?.[1];
     assert.ok(entry, 'explore/index.html has no module script');
     const graph = new Set();
     const pending = importsOf(entry);

@@ -1,10 +1,10 @@
 // The /explore/ screen: one handheld device with muscle keys on top, the 3D stage in the middle and
 // a console below. It owns this page's DOM and wiring only: content comes from data.js and
 // catalog.js, motion facts from motion.js, and the 3D stage from viewer.js.
-import { createViewer, nextSpeed } from './viewer.js';
-import { PHASES, REGIONS, muscles, movements } from './data.js';
-import { MOTIONS } from './motion.js';
-import { movesFor, muscleById, plateNo, plural, regionNames, searchAtlas } from './catalog.js';
+import { createViewer, nextSpeed } from './viewer.js?v=atlas-refactor-1';
+import { PHASES, REGIONS, muscles, movements } from './data.js?v=atlas-refactor-1';
+import { MOTIONS } from './motion.js?v=atlas-refactor-1';
+import { movesFor, muscleById, plateNo, plural, regionNames, searchAtlas } from './catalog.js?v=atlas-refactor-1';
 
 const $ = (id) => document.getElementById(id);
 // The selected muscle record, with `featured` set to the movement on show.

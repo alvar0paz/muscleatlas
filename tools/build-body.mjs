@@ -25,6 +25,13 @@
 // arrays (the distance field and the vertex positions) pass between them, so no three.js object
 // ever mixes the two.
 import fs from 'node:fs';
+import {pectoralFibers} from './pectoral-fibers.mjs';
+import {deltoidFibers} from './deltoid-fibers.mjs';
+import {upperArmFibers} from './upper-arm-fibers.mjs';
+import {forearmFibers} from './forearm-fibers.mjs';
+import {thighFibers} from './thigh-fibers.mjs';
+import {calfFibers} from './calf-fibers.mjs';
+import {refineFiberChart, fiberStudyForGroup} from './refine-fiber-charts.mjs';
 import * as T from '../dist/vendor/three.module.min.js';
 import { GLTFLoader } from '../dist/vendor/GLTFLoader.js';
 import { mergeVertices } from '../dist/vendor/BufferGeometryUtils.js';
@@ -97,7 +104,7 @@ const BAKE = {
     errorScale: 0.4,
   },
   pick: { error: 0.012, ratio: 0.2 }, // picking proxies only need to be close
-  compression: 'medium', // meshopt encoder level
+  compression: 'high', // meshopt encoder level
 };
 
 // Which shell covers the lower end of each rig part.
@@ -501,8 +508,8 @@ function clip(s, I, shells) {
 }
 
 // R: ambient occlusion relative to the tissue's brightest tint, softened for a clay finish.
-// G: 0 for muscle belly, 1 for tendon, fascia, bone and cartilage. B stays 0.
-function shade(C, tissue, ref) {
+// G: 0 for muscle belly, 1 for tendon, fascia, bone and cartilage. B identifies the named fascicle field for the study material.
+function shade(C, tissue, ref, surface, P) {
   const out = new Float32Array(C.length);
   for (let i = 0; i < C.length; i += 3) {
     const r = C[i];
@@ -511,6 +518,10 @@ function shade(C, tissue, ref) {
     out[i] = 0.5 + 0.5 * Math.pow(ao, BAKE.occlusionGamma);
     const tendon = (g / Math.max(r, 1e-4) - BAKE.tendon.from) / BAKE.tendon.span;
     out[i + 1] = tissue === 'muscle' ? T.MathUtils.clamp(tendon, 0, 1) : 1;
+    if (surface) {
+      out[i + 1] = Math.max(out[i + 1], surface.mask(P[i], P[i + 1], P[i + 2]));
+      out[i + 2] = surface.code / 255;
+    }
   }
   return out;
 }
@@ -536,32 +547,40 @@ function bakeStructure(s, shells, tissueRef) {
   }
   const contour = BAKE.contour.names.test(s.name);
   const error = contour ? BAKE.error * BAKE.contour.errorScale : BAKE.error;
+  const group = s.muscle ? muscleGroup(s.name, s.center) || GROUP.OTHER_MUSCLE : GROUP.SKELETON;
+  const limb = upperArmFibers(s) || (group === 'forearms' && forearmFibers(s)) || thighFibers(s) || calfFibers(s);
+  const surface = limb || pectoralFibers(s) || deltoidFibers(s);
   const simple = simplify(I, P, error, 0, flags);
   const { index, out } = compact(simple, [
     { data: P, size: 3, count: P.length / 3 },
     { data: N, size: 3 },
-    { data: shade(C, s.tissue, tissueRef[s.tissue]), size: 3 },
+    { data: shade(C, s.tissue, tissueRef[s.tissue], surface, P), size: 3 },
   ]);
   const [p, n, c] = out;
-  const group = s.muscle ? muscleGroup(s.name, s.center) || GROUP.OTHER_MUSCLE : GROUP.SKELETON;
-  return { group, P: p.data, N: n.data, C: c.data, I: index };
+  const data = { P: p.data, N: n.data, C: c.data, I: index };
+  if (group === 'chest' && !surface) data.UV = new Float32Array(2 * p.count);
+  const render = surface ? refineFiberChart(data, surface, 1, limb ? .0027 : undefined) : data;
+  if (limb) render.crossUV = limb.crossCoordinates(render.P);
+  return { group, ...render };
 }
 
 function bucket(buckets, group) {
   if (!buckets.has(group)) {
-    buckets.set(group, { names: [], P: [], N: [], C: [], J: [], W: [], I: [], count: 0 });
+    buckets.set(group, { names: [], P: [], N: [], C: [], UV: [], crossUV: [], J: [], W: [], I: [], count: 0 });
   }
   return buckets.get(group);
 }
 
 // Add a mesh to a group, with four skin weights per vertex from the rig rules.
-function append(b, { P, N, C, I }, part, side) {
+function append(b, { P, N, C, UV, crossUV, I }, part, side) {
   const base = b.count;
   const n = P.length / 3;
   for (let i = 0; i < n; i++) {
     b.P.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
     b.N.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
-    b.C.push(C[i * 3], C[i * 3 + 1], 0);
+    b.C.push(C[i * 3], C[i * 3 + 1], C[i * 3 + 2]);
+    if (UV) b.UV.push(UV[i * 2], UV[i * 2 + 1]);
+    if (crossUV) b.crossUV.push(crossUV[i * 2], crossUV[i * 2 + 1]);
     const ws = skinWeights(part, side, P[i * 3 + 1]);
     while (ws.length < 4) ws.push(['pelvis', 0]);
     for (const [bone, w] of ws.slice(0, 4)) {
@@ -620,7 +639,18 @@ async function writeGlb(buckets, log) {
     const I = Uint32Array.from(b.I);
     const J = Uint8Array.from(b.J);
     const W = Float32Array.from(b.W);
-    addNode({ group, structures: b.names }, P, I, [
+    const fiberStudy = fiberStudyForGroup(group);
+    const charts = [];
+    if (fiberStudy === 'arms' || fiberStudy === 'thighs-calves') {
+      if (b.crossUV.length !== 2 * b.count) throw Error('Incomplete secondary fiber chart in ' + group);
+      charts.push(['TEXCOORD_1', Float32Array.from(b.crossUV), 'VEC2']);
+    }
+    if (fiberStudy) {
+      if (b.UV.length !== 2 * b.count) throw Error('Incomplete fiber chart in ' + group);
+      charts.push(['TEXCOORD_0', Float32Array.from(b.UV), 'VEC2']);
+    }
+    addNode({ group, structures: b.names, ...(fiberStudy ? { fiberStudy } : {}) }, P, I, [
+      ...charts,
       ['NORMAL', Float32Array.from(b.N), 'VEC3'],
       ['COLOR_0', Float32Array.from(b.C), 'VEC3'],
       ['JOINTS_0', J, 'VEC4'],

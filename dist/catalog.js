@@ -1,7 +1,7 @@
 // Lookups derived from data.js, shared by the explorer (browser) and the build tools (Node).
 // Pure functions of the content: no DOM, no Node APIs, no URLs or file paths (those are
 // tools/site-model.mjs). Plate numbers and listing orders come from the order of data.js.
-import { REGIONS, muscles, movements } from './data.js';
+import { REGIONS, muscles, movements } from './data.js?v=atlas-refactor-1';
 
 export const muscleById = Object.fromEntries(muscles.map((m) => [m.id, m]));
 

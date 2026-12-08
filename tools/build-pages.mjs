@@ -120,7 +120,7 @@ ${GENERATED}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap">
 <link rel="stylesheet" href="/site.css">
-${viewer ? `<script type="module" src="/site.js"></script>\n` : ''}</head>
+${viewer ? `<script type="module" src="/site.js?v=atlas-refactor-1"></script>\n` : ''}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-head">
@@ -204,7 +204,7 @@ function home() {
  </div>
  <figure class="figure">
   ${stage(figure, { label: 'Rotatable anatomical model. Tap a muscle to open its plate.' })}
-  <figcaption class="fig-foot">Tap a muscle to open its plate. Drag to turn the body.</figcaption>
+  <figcaption class="fig-foot">Tap a muscle to open its plate. <a href="/compare/">Compare the 3D models</a>.</figcaption>
  </figure>
 </section>
 <section class="wrap section" id="plates">
@@ -221,7 +221,20 @@ function home() {
 }
 
 // ---------- Plate ----------
+const fiberViews = {
+  chest: 'chest-shoulders/#pectoral',
+  shoulders: 'chest-shoulders/#deltoid',
+  biceps: 'arms/#biceps',
+  triceps: 'arms/#triceps',
+  forearms: 'arms/#flexors',
+  quads: 'thighs-calves/#anterior-thigh',
+  hamstrings: 'thighs-calves/#posterior-thigh',
+  adductors: 'thighs-calves/#medial-thigh',
+  calves: 'thighs-calves/#calf',
+};
+
 function plate(m) {
+  const fiberView = fiberViews[m.id];
   const i = muscles.indexOf(m);
   const prev = muscles[(i + muscles.length - 1) % muscles.length];
   const next = muscles[(i + 1) % muscles.length];
@@ -271,7 +284,7 @@ function plate(m) {
  <figure class="figure">
   <div class="fig-head"><span class="label">Fig. 1 · ${esc(m.name)}</span>${viewToggle(figure.back)}</div>
   ${stage(figure, { label: `Anatomical model with the ${m.name.toLowerCase()} highlighted. Tap another muscle to open its plate.`, callouts: [m.id, ...figure.supporting].map((id) => muscleById[id]) })}
-  <figcaption class="fig-foot"><span class="key"><span class="sw sel"></span>${esc(m.name)}</span><span class="key"><span class="sw sup"></span>Supporting</span><span class="muted">Tap any muscle to open its plate.</span></figcaption>
+  <figcaption class="fig-foot"><span class="key"><span class="sw sel"></span>${esc(m.name)}</span><span class="key"><span class="sw sup"></span>Supporting</span>${fiberView ? `<a href="/compare/${fiberView}">Inspect the muscle fibers in 360°</a>` : '<span class="muted">Tap any muscle to open its plate.</span>'}</figcaption>
  </figure>
 </section>
 <section class="wrap section" id="movements">
@@ -375,8 +388,9 @@ function about() {
  <p>The atlas covers ${muscles.length} major muscle groups, not every anatomical muscle. The movement rig is illustrative animation, not motion capture, clinical validation or personalized form assessment, and the demonstrations have not been reviewed by a movement professional. Equipment-free pulling offers limited resistance for the back and biceps. Start with a comfortable range and stop if a movement hurts.</p>
  <p>General technique reference: <a href="https://www.acefitness.org/resources/everyone/exercise-library/">ACE Exercise Library</a>.</p>
  <h2 class="d" id="credits">Model credits</h2>
+ <p><a href="/compare/">Compare the original and revised figures side by side</a> in the rotating model study.</p>
  <p>The body is <a href="https://github.com/Charleeh/ecorche">Écorché</a>, based on BodyParts3D © The Database Center for Life Science and Z-Anatomy by Gauthier Kervyn. The model and our rig adaptation are licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
- <ul class="chips"><li><a href="/assets/ATTRIBUTION.md">Full credits and changes</a></li><li><a href="/assets/ecorche.glb">Source model (14 MB)</a></li><li><a href="/assets/body.glb">Display model (1.2 MB)</a></li><li><a href="/anatomy.js">Rig adaptation</a></li></ul>
+ <ul class="chips"><li><a href="/assets/ATTRIBUTION.md">Full credits and changes</a></li><li><a href="/assets/ecorche.glb">Source model (14 MB)</a></li><li><a href="/assets/body.glb">Display model (1.09 MB)</a></li><li><a href="/anatomy.js?v=atlas-refactor-1">Rig adaptation</a></li></ul>
 </section>`,
   };
 }

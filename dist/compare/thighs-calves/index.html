@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f1eb">
+  <title>Thighs and calves · Muscle Atlas</title>
+  <link rel="icon" href="../../favicon.svg">
+  <link rel="stylesheet" href="../compare.css?study=arms-1">
+</head>
+<body data-study="thighs-calves">
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="brand" href="../../"><span class="brand-mark"></span>Muscle Atlas</a>
+      <nav class="study-nav" aria-label="Other anatomy studies">
+        <a href="../">Whole body</a>
+        <a href="../arms/">Upper arms and forearms</a>
+        <a href="../../quads/">Quadriceps atlas</a>
+        <a href="../../calves/">Calf atlas</a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="heading">
+      <h1>Thighs and calves</h1>
+      <p>Drag either model to rotate both together. Choose a view of the left leg to isolate a muscle group. The soleus view removes the overlying gastrocnemius so you can trace the deep calf toward the Achilles tendon.</p>
+    </div>
+    <div class="study-inspection">
+      <nav class="regions" aria-label="Inspection region">
+        <button data-region="leg" aria-pressed="true">Whole leg</button>
+        <button data-region="anterior-thigh" aria-pressed="false">Anterior thigh</button>
+        <button data-region="posterior-thigh" aria-pressed="false">Posterior thigh</button>
+        <button data-region="medial-thigh" aria-pressed="false">Medial thigh</button>
+        <button data-region="calf" aria-pressed="false">Calf</button>
+        <button data-region="soleus" aria-pressed="false">Deep soleus</button>
+      </nav>
+      <label class="layer-control">Show
+        <select id="tissue-depth" aria-controls="stage" disabled>
+          <option value="all">Surrounding anatomy</option>
+          <option value="focus">Selected muscles only</option>
+        </select>
+      </label>
+    </div>
+    <section class="specimens" aria-label="Synchronized model viewer">
+      <div class="pane-titles"><h2>Previous · v17</h2><h2>Revised · v18</h2></div>
+      <div class="stage-wrap">
+      <div id="stage" data-view="leg" tabindex="0" aria-label="Side-by-side models. Drag or use the left and right arrow keys to rotate. Use the up and down arrow keys to tilt.">
+        <img class="poster" src="./poster.webp?study=thighs-calves-1" alt="Previous and revised left legs from behind. The revised model shows the hamstring and calf fiber paths.">
+        <div class="divider"></div>
+        <p class="status" role="status">Loading both models…</p>
+        <noscript><style>.status[role="status"] { display: none; }</style><p class="status">Enable JavaScript to rotate the models.</p></noscript>
+      </div>
+        <div class="zoom-controls" role="group" aria-label="Model magnification">
+          <button id="zoom-out" type="button" disabled aria-label="Zoom out" title="Zoom out">−</button>
+          <button id="zoom-in" type="button" disabled aria-label="Zoom in" title="Zoom in">+</button>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="play" type="button" aria-pressed="false" disabled><span id="play-icon" aria-hidden="true"></span><span id="play-label">Auto-rotate</span></button>
+        <label class="angle-control"><span class="sr-only">Rotation angle</span><input id="angle" type="range" min="0" max="360" step="1" value="0" disabled></label>
+        <output id="bearing" for="angle" aria-live="off">000°</output>
+        <button id="reset" type="button" disabled>Reset view</button>
+      </div>
+    </section>
+    <p class="source-note">The revised fibers follow dissected <a href="https://pubmed.ncbi.nlm.nih.gov/7573663/">rectus femoris</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10335370/">hamstring</a> and <a href="https://peerj.com/articles/4610/#fig-2">soleus</a> architecture. Rotate the calf to see where the muscle fibers meet the broad tendon sheets. <a href="https://doi.org/10.1002/phy2.147">Calf dissection</a>.</p>
+    <footer><a href="../../assets/ATTRIBUTION.md">Anatomical model credits</a><span>BodyParts3D · Z-Anatomy</span></footer>
+  </main>
+  <script type="module" src="../compare.js?study=arms-1"></script>
+</body>
+</html>

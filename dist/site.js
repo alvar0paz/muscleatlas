@@ -51,7 +51,7 @@ async function mount(el) {
   const status = el.querySelector('.stage-status');
   let viewer = null;
   try {
-    const { createViewer, nextSpeed } = await import('/viewer.js');
+    const { createViewer, nextSpeed } = await import('/viewer.js?v=atlas-refactor-1');
     const faces = [...figure.querySelectorAll('[data-face]')];
     const syncFaces = () =>
       faces.forEach((b) =>

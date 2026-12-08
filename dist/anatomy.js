@@ -15,10 +15,11 @@
 // 2. Runtime: loads body.glb, binds it to a skeleton built from rigBones(), stretches each bone to
 //    fit the animation skeleton of the current pose (motion.js), and shades, picks and highlights
 //    the tissue. Changes there need no re-bake, and it must not re-derive any bake rule.
+import { fascicleMaterial } from './fascicle-material.js?v=arms-1';
 import * as T from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
-import { CHEST, lengths } from './motion.js';
+import { CHEST, lengths } from './motion.js?v=atlas-refactor-1';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const Z = V(0, 0, 1);
@@ -116,7 +117,7 @@ const GROUP_RULES = [
   // digitorum muscles sit below the knee.
   [
     'forearms',
-    /carpi|digitorum|pollicis|pronator|supinator|brachioradialis|palmaris/,
+    /carpi|digitorum|pollicis|pronator|supinator|brachioradialis|palmaris|extensor indicis|extensor digiti minimi/,
     (center) => center.y > 1.35,
   ],
 ];
@@ -134,7 +135,7 @@ export function muscleGroup(name, center) {
   return rule ? rule[0] : null;
 }
 
-const FOREARM_NAMES = /radius|ulna|carpi|pronator|supinator|brachioradialis|palmaris/;
+const FOREARM_NAMES = /radius|ulna|carpi|pronator|supinator|brachioradialis|palmaris|extensor indicis|extensor digiti minimi/;
 const THIGH_NAMES =
   /femur|vastus|rectus femoris|biceps femoris|semitendinosus|semimembranosus|sartorius|gracilis|adductor|pectineus|iliotibial/;
 
@@ -246,7 +247,7 @@ export function isTissueGroup(id) {
 // - R, the skeleton group: a shade the shader uses as is (bones .5 to 1, the head shell .82 to 1,
 //   the hand and foot shells .96).
 // - G: tendon mask, 0 for muscle belly and 1 for tendon, fascia, bone, cartilage and the shells.
-// - B: unused, 0.
+// - B: study-specific muscle part identifier for fascicle shading, zero on generic tissue.
 
 // -------------------------------------------------------------------------------------------------
 // 2. Runtime. Binds body.glb to the bind skeleton above, stretches each bone to the pose's
@@ -394,6 +395,14 @@ function skinnedVertex(mesh, position, i, out) {
   return mesh.applyBoneTransform(i, out).applyMatrix4(mesh.matrixWorld);
 }
 
+export function createDisplayMaterial(source) {
+  const { group, fiberStudy } = source.userData;
+  if (['chest-shoulders', 'thighs-calves', 'arms'].includes(fiberStudy)) {
+    return fascicleMaterial(source, palette.muscle);
+  }
+  return tissueMaterial(isTissueGroup(group) ? palette.muscle : palette.bone, group, source.matrixWorld);
+}
+
 /** A GLTFLoader that decodes body.glb's meshopt compression. */
 export function bodyLoader() {
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -413,7 +422,7 @@ export function bodyLoader() {
  */
 export async function createBody(scene, gltf = null) {
   if (!gltf) {
-    gltf = await bodyLoader().loadAsync(new URL('./assets/body.glb', import.meta.url).href);
+    gltf = await bodyLoader().loadAsync(new URL('./assets/body.glb?study=arms-1', import.meta.url).href);
   }
   gltf.scene.updateMatrixWorld(true);
   const root = new T.Group();
@@ -448,7 +457,7 @@ export async function createBody(scene, gltf = null) {
     const muscle = [GROUP.SKELETON, GROUP.OTHER_MUSCLE].includes(id) ? null : id;
     const material = isPickProxy
       ? new T.MeshBasicMaterial()
-      : tissueMaterial(isTissueGroup(id) ? palette.muscle : palette.bone, id, o.matrixWorld);
+      : createDisplayMaterial(o);
     const m = new T.SkinnedMesh(o.geometry, material);
     // Baked positions are quantized; the node matrix restores runtime units (2 x metres), so
     // bind with it.
@@ -593,5 +602,10 @@ export async function createBody(scene, gltf = null) {
     return out;
   }
 
-  return { root, muscleMeshes, renderMeshes, update, pick, highlight, muscleCentres };
+  return {
+    root, muscleMeshes, renderMeshes, update, pick, highlight, muscleCentres,
+    // Earlier exercise viewers import createBody through model.js and read these properties.
+    meshes: muscleMeshes, occluders: renderMeshes, skeleton,
+    structureCount: renderMeshes.reduce((sum, mesh) => sum + mesh.userData.structures.length, 0),
+  };
 }

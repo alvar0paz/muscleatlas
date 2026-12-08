@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f1eb">
+  <title>Hand anatomy study · Muscle Atlas</title>
+  <link rel="icon" href="../../favicon.svg">
+  <link rel="stylesheet" href="../compare.css?study=arms-1">
+</head>
+<body data-study="hand">
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="brand" href="../../"><span class="brand-mark"></span>Muscle Atlas</a>
+      <nav class="study-nav" aria-label="Other anatomy studies">
+        <a href="../">Whole body</a>
+        <a href="../chest-shoulders/">Chest and shoulders</a>
+        <a href="../face/">Face</a>
+        <a href="../foot/">Foot</a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="heading">
+      <h1>Hand anatomy study</h1>
+      <p>Choose <strong>Finger pulleys</strong> to see where the flexor tendons pass under two bands. A2 crosses the first finger bone and A4 crosses the middle one. Drag either hand to rotate both.</p>
+    </div>
+    <nav class="regions" aria-label="Inspection region">
+      <button data-region="palm" aria-pressed="true">Palm</button>
+      <button data-region="back" aria-pressed="false">Back of hand</button>
+      <button data-region="fingers" aria-pressed="false">Finger pulleys</button>
+      <button data-region="wrist" aria-pressed="false">Wrist</button>
+    </nav>
+    <section class="specimens" aria-label="Synchronized model viewer">
+      <div class="pane-titles"><h2>Previous study</h2><h2>Revised hand</h2></div>
+      <div id="stage" tabindex="0" aria-label="Side-by-side models. Drag or use the left and right arrow keys to rotate. Use the up and down arrow keys to tilt.">
+        <img class="poster" src="./poster.webp?study=hand-1" alt="Previous and revised palms at the same angle.">
+        <div class="divider"></div>
+        <p class="status" role="status">Loading both models…</p>
+        <noscript><style>.status[role="status"] { display: none; }</style><p class="status">Enable JavaScript to rotate the models.</p></noscript>
+      </div>
+      <div class="transport">
+        <button id="play" type="button" aria-pressed="false" disabled><span id="play-icon" aria-hidden="true"></span><span id="play-label">Auto-rotate</span></button>
+        <label class="angle-control"><span class="sr-only">Rotation angle</span><input id="angle" type="range" min="0" max="360" step="1" value="0" disabled></label>
+        <output id="bearing" for="angle" aria-live="off">000°</output>
+        <button id="reset" type="button" disabled>Reset view</button>
+      </div>
+    </section>
+    <footer><a href="../../assets/ATTRIBUTION.md">Anatomical model credits</a><span>BodyParts3D · Z-Anatomy · Écorché</span></footer>
+  </main>
+  <script type="module" src="../compare.js?study=arms-1"></script>
+</body>
+</html>

@@ -140,8 +140,8 @@ async function card(job, render) {
 
 try {
   // Imported here, not statically, so a module that fails to load is reported like any error.
-  const { createViewer } = await import('/viewer.js');
-  const { posterTime } = await import('/motion.js');
+  const { createViewer } = await import('/viewer.js?v=atlas-refactor-1');
+  const { posterTime } = await import('/motion.js?v=atlas-refactor-1');
   for (const font of FONTS) {
     if (!(await document.fonts.load(font)).length) throw new Error(`Font not loaded: ${font}`);
   }

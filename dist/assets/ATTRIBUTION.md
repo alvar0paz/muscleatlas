@@ -63,3 +63,88 @@ License: https://creativecommons.org/licenses/by-sa/4.0/
 ### Tissue rendering refinement
 
 The runtime material adds illustrative, region-directed procedural fibers anchored to the resting surface and carried through skinning, clearer connective-tissue contrast, and stronger shading between structures. These fibers are a visual approximation, not measured individual fascicle directions. The baked geometry, face, skinning, and picking meshes are unchanged. No image textures are added.
+
+### Detailed whole-body study (2026-12-07)
+
+[body-study.glb](body-study.glb) and its [renderer](../anatomy-study.js) are generated and maintained alongside the baseline. The bake script is `tools/build-body-study.mjs`. The detailed study derives from the same licensed Écorché source. It includes all 634
+named source structures, with the existing anterior abdominal cutaway. It displays the
+source skull, facial muscles, sclerae, corneas, teeth, wrist and hand bones, ankle and
+foot bones, and intrinsic muscles of the hands and feet. The source has no skin layer.
+Corneal tint illustrates the iris and pupil. These are surface details, without
+separate iris or pupil meshes.
+
+The study simplifies the source under a tighter error tolerance in the head, hands and
+feet, preserves the source normals and baked shading, and packs the surfaces into shared
+tissue and exercise groups. Muscle meshes carry local coordinates for illustrative
+fiber shading. Most orientations follow each structure's principal axes. Muscles
+around the lips and eyes use elliptical coordinates. These orientations approximate
+visible texture. Distal forearm vertices blend onto the hand as they cross the wrist.
+The derived study model and its rendering adaptation retain CC BY-SA 4.0.
+
+The updated study bake preserves surface normals and tissue masks during simplification and encodes positions at 16-bit precision. Its renderer uses the baked occlusion for indirect light, illustrative directional reflections along fibers and a clear corneal reflection. Both comparison panels use the same generated studio environment.
+
+### Facial study
+
+[The facial comparison](../compare/face/) uses the frozen [v10 reference model](body-study-v10.glb) and its [original study materials](../compare/face/previous-materials.js) in the left pane. The revised model includes a paired fit of each cornea and sclera to the source lid opening, newly modeled lid margins, a fitted upper oral contour and region-specific fiber and iris textures. The oral refinement removes the artificial caps where the paired source meshes met at the centerline and joins the upper and lower muscle surfaces separately. The model adaptation retains CC BY-SA 4.0. Fiber trajectories and iris markings are illustrative. The eye and eyelid geometry was fitted to this digital specimen.
+
+Histological sections and dissections informed the direction of the facial fibers and lid margins. [Human eyelid margins](https://pmc.ncbi.nlm.nih.gov/articles/PMC3077527/) · [Upper-lip musculature](https://pmc.ncbi.nlm.nih.gov/articles/PMC1231826/) · [Frontalis dissection](https://pmc.ncbi.nlm.nih.gov/articles/PMC8932476/)
+
+The iris texture was authored from features described in human-eye imaging. [Iris surface patterns](https://pmc.ncbi.nlm.nih.gov/articles/PMC4736923/)
+
+### Hand study
+
+The [hand comparison](../compare/hand/) shows the previous and revised left hands under matched lighting. Both hands in the revised model include new A2 and A4 pulley surfaces on the index, middle, ring and little fingers. Each arch is fitted to cross-sections of the specimen's phalanx and flexor tendons. Published dissections informed the placement, relative widths and outlines. The reconstructed bands are authored additions to the licensed Écorché model. [Pulley shape and variation](https://doi.org/10.1111/joa.14031) · [Flexor tendon and pulley landmarks](https://pubmed.ncbi.nlm.nih.gov/22365712/)
+
+The renderer distinguishes the tendinous extensions of named forearm muscles, the palmar aponeurosis and the intrinsic hand muscles. Fibers along the finger tendons and across the pulleys illustrate their different orientations. The hand model and rendering adaptation retain CC BY-SA 4.0. [Palmar aponeurosis dissection](https://pubmed.ncbi.nlm.nih.gov/19208432/) · [Transverse carpal ligament fiber measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC3324312/)
+
+### Foot study
+
+The [foot comparison](../compare/foot/) pairs the previous left foot with the revised foot under matched cameras and lighting. Both feet in the whole-body model receive the refinements. The central plantar aponeurosis is an authored reconstruction fitted to the heel, underlying plantar tissues and the five toe bases. Its relative widths and thicknesses are informed by dissection. The surface material follows the fascia’s predominantly heel-to-toe fiber direction. [Measurements of the plantar aponeurosis](https://doi.org/10.1371/journal.pone.0084347) · [Plantar fascia histology](https://doi.org/10.1111/joa.12111)
+
+The superior extensor retinaculum is fitted across the anterior ankle between the tibia and fibula, over the extensor tendons. The muscle-to-tendon transitions use cross-sections of the named source meshes. A subtle twist in the Achilles fiber pattern illustrates variation observed in human tendons. The new surfaces and their materials are adaptations of the licensed Écorché model and retain CC BY-SA 4.0. [Ankle retinacula on MRI and dissection](https://pubmed.ncbi.nlm.nih.gov/17377003/) · [Achilles fascicle orientation](https://pubmed.ncbi.nlm.nih.gov/25557958/)
+
+### Big toe joint study
+
+The [big toe comparison](../compare/forefoot/) preserves the v14 foot as the reference on the left. The first metatarsal and adjacent soft tissues in v14 overlap beneath the joint. The revised foot uses the first metatarsal, both big-toe phalanges and the medial and lateral sesamoids from Z-Anatomy's Blender model. We registered the same reference to five surrounding bones on each side. We restored the two short flexor heads and the two adductor heads, and joined the distal long flexor and abductor to the existing muscles in the midfoot. The v15 foot omitted the source ligament because its medial attachment missed the sesamoid.
+
+We added one interpolation step to smooth the bony silhouettes, limiting each new edge midpoint to 0.14 mm from the source edge. We adjusted the opposing articular regions locally to resolve surface overlap at the sesamoids and between the toe phalanges. The source supplies the cartilage outlines. The smoother articular finish and fine cortical grain are illustrative materials. The golden highlight is an optional viewer overlay.
+
+The feet are adaptations of a digital anatomical reference. Their contact surfaces and muscle attachments reflect the registration between models. [Source Blender archive, pinned revision](https://github.com/Z-Anatomy/Models-of-human-anatomy/blob/3b68a3db0d795deefefc3bbf1e4b5d257717e63e/Z-Anatomy.zip) · [MRI and histology of the first metatarsophalangeal joint](https://pmc.ncbi.nlm.nih.gov/articles/PMC8543817/)
+
+BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan. Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0. The adapted geometry, materials and comparison renders are available under CC BY-SA 4.0. [Original notices](https://github.com/Z-Anatomy/Models-of-human-anatomy/blob/3b68a3db0d795deefefc3bbf1e4b5d257717e63e/License.txt) · [Adaptation licence](https://creativecommons.org/licenses/by-sa/4.0/)
+
+
+### Intersesamoid ligament study
+
+The [ligament comparison](../compare/sesamoid-ligament/) shows the archived v15 foot on the left and the v16 reconstruction on the right. Fiacco and colleagues exposed the band between the two sesamoids from the plantar side. Wang and colleagues identified its position over the flexor hallucis longus tendon in corresponding gross sections, MRI and histology. Their work also shows that the ligament’s collagen fibers interweave with the central plantar plate. [Plantar dissection, Figure 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC5752227/figure/FIG1/) · [Coronal section, MRI and histology, Figure 7](https://link.springer.com/article/10.1186/s13018-021-02795-7/figures/7) · [Sagittal section and fiber continuity, Figure 2](https://link.springer.com/article/10.1186/s13018-021-02795-7/figures/2)
+
+Muscle Atlas modeled a band for each foot from sections through its two sesamoids, first metatarsal and toe flexors. Each end follows the facing cortex below the bone's articular facet. The long flexor passes beneath the free span. The exact footprint contours are fitted to the digital anatomy. The directional surface texture illustrates the collagen bundles, and the optional gold highlight identifies the ligament. The new mesh, materials and renders retain the atlas adaptation's [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/).
+
+### Chest and shoulder fiber study
+
+The synchronized comparison shows the v16 regional model alongside the v17 adaptation. The shape and attachment landmarks come from the named Écorché meshes on both sides. The pectoral fiber fields distinguish the descending clavicular portion, the sternocostal fan and the ascending abdominal portion. The humeral transition is shorter in the clavicular portion. Dissection photographs and specimen measurements guided the reconstructed paths and attachment shading. [Fung et al., digitized pectoralis major dissections](https://pubmed.ncbi.nlm.nih.gov/19291757/) · [Haładaj et al., Figures 1 and 3](https://doi.org/10.1155/2019/6212039) · [Huang et al., pectoralis major tendon](https://pubmed.ncbi.nlm.nih.gov/32169467/)
+
+The deltoid fiber fields follow the clavicular, acromial and spinal surfaces and their attachment markings. The changing angles over the acromial portion illustrate fibers meeting interdigitating internal tendons. Their precise paths and the fine surface grain are artistic reconstructions. Both versions share the same studio lights in the comparison. [Sakoma et al., Figure 3](https://doi.org/10.1111/j.1469-7580.2010.01325.x) · [Leijnse et al., dissections of deltoid origin and end tendons](https://doi.org/10.1111/j.1469-7580.2008.01000.x)
+
+BodyParts3D – The Database Center for Life Science. Z-Anatomy – The libre 3D atlas of anatomy. The geometry, materials and comparison renders retain the atlas adaptation's [CC BY-SA 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/).
+
+### Thigh and calf fiber study
+
+The [360° thigh and calf comparison](../compare/thighs-calves/) pairs the v17 anatomy with the v18 revision. Muscle Atlas fitted fiber fields to 15 named thigh and four calf muscles on each side of the Écorché model. The anterior thigh combines a paired fiber arrangement near the central rectus femoris tendon with a more oblique grain in vastus medialis toward the knee. The medial thigh follows the different paths of the adductors, gracilis and sartorius. [Rectus femoris dissection](https://doi.org/10.1177/036354659502300421) · [Vastus medialis dissections](https://pmc.ncbi.nlm.nih.gov/articles/PMC5713709/) · [Adductor magnus dissection](https://doi.org/10.1111/j.1600-0838.2012.01466.x)
+
+Takeda and colleagues isolated the four hamstrings and photographed their superficial and deep surfaces. Their specimens guided the broad distal sheet on the long head of biceps femoris, the opposite-facing sheets on semimembranosus and the long cordlike distal tendon on semitendinosus. [Hamstring specimens and longitudinal sections, Figures 1–3](https://doi.org/10.1111/joa.13860)
+
+Each gastrocnemius head has its own fiber chart. The pale transition on its deep surface faces the posterior sheet of the soleus. On the deep face of soleus, fibers angle toward the central septum. The existing calcaneal tendon continues to the heel. Magnification and rotation expose these structures under matching light in both panes. [Gastrocnemius dissections](https://doi.org/10.1159/000146047) · [Gastrocnemius–soleus junction, Figure 1](https://doi.org/10.1002/phy2.147) · [Digitized cadaveric soleus, Figure 2](https://pmc.ncbi.nlm.nih.gov/articles/PMC5910694/#fig-2)
+
+The fiber directions are interpretations of these anatomical references fitted to the atlas meshes. The fine striations, tissue colors and optical properties are artist-authored. BodyParts3D – The Database Center for Life Science. Z-Anatomy – The libre 3D atlas of anatomy. The adapted geometry, materials and comparison renders are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+
+## Upper-arm and forearm study (v19)
+
+The two biceps heads have predominantly lengthwise bundles and a deeper collagen-rich margin where they approach the distal tendon. The fiber field turns with the distal twist, and the long head's proximal tendon follows its curved course over the humeral head. The brachialis surface approximates a longitudinal superficial region and a deeper fan within its single source mesh. [Walton et al., distal biceps dissections and 3D reconstruction, figures 3–5](https://pmc.ncbi.nlm.nih.gov/articles/PMC4622363/) · [Leonello et al., cadaveric brachialis study](https://pubmed.ncbi.nlm.nih.gov/17545433/)
+
+The long and lateral heads of the triceps approach a broad, superficial tendinous sheet near the elbow. The medial head remains mostly muscular down to its shorter, deeper insertion. The small anconeus changes from a more transverse proximal grain to a more longitudinal distal grain. [Barco et al., dissection of the triceps insertion, figures 2–3](https://pmc.ncbi.nlm.nih.gov/articles/PMC6340860/) · [Anconeus architecture](https://pmc.ncbi.nlm.nih.gov/articles/PMC9989790/)
+
+Forearm charts distinguish the long fascicles of brachioradialis, the changing fiber angles around the flexor carpi ulnaris tendon, and the curved supinator wrapping the proximal radius. In the deep anterior wrist the pronator quadratus runs across the radius and ulna. The flexor and extensor tendons have lengthwise grain as they narrow and continue into the hand. [Li et al., serial forearm dissections, figures 4–7](https://www.research.autodesk.com/app/uploads/2023/03/development-of-an-architecturally.pdf_rectkqyFnxtuJLRzy.pdf#page=6) · [Liu et al., wrist-muscle compartments](https://pubmed.ncbi.nlm.nih.gov/24836406/) · [Johnson and Shrewsbury, pronator quadratus](https://pubmed.ncbi.nlm.nih.gov/1018088/)
+
+The fiber paths are fitted interpretations of the published anatomy on the existing atlas meshes. Local pigmentation, fine striations, normal relief and directional sheen are artist-authored. The region archived from release v18 and the revised v19 region preserve the model's actual rest-pose surfaces. BodyParts3D – The Database Center for Life Science. Z-Anatomy – The libre 3D atlas of anatomy. The adapted models, tissue materials and comparison renders are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

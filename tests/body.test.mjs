@@ -60,6 +60,20 @@ describe('meshes', () => {
     }
   });
 
+  it('binds the regional fascicle shaders to all nine studied muscle groups', () => {
+    const expected = [
+      ['atlas-chest-shoulder-fascicles-v1', ['chest', 'shoulders']],
+      ['atlas-leg-fascicles-v1', ['quads', 'hamstrings', 'adductors', 'calves']],
+      ['atlas-arm-fascicles-v1', ['biceps', 'triceps', 'forearms']],
+    ];
+    for (const [shader, groups] of expected) {
+      for (const group of groups) {
+        const mesh = body.muscleMeshes.find((m) => m.userData.muscle === group);
+        assert.equal(mesh.material.customProgramCacheKey(), shader, group);
+      }
+    }
+  });
+
   it('the standing body is human scale', () => {
     body.update(pose());
     scene.updateMatrixWorld(true);

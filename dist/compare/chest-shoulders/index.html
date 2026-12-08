@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f1eb">
+  <title>Chest and shoulders · Muscle Atlas</title>
+  <link rel="icon" href="../../favicon.svg">
+  <link rel="stylesheet" href="../compare.css?study=arms-1">
+</head>
+<body data-study="chest-shoulders">
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="brand" href="../../"><span class="brand-mark"></span>Muscle Atlas</a>
+      <nav class="study-nav" aria-label="Other anatomy studies">
+        <a href="../">Whole body</a>
+        <a href="../thighs-calves/">Thighs and calves</a>
+        <a href="../../chest/">Chest atlas</a>
+        <a href="../../shoulders/">Shoulder atlas</a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="heading">
+      <h1>Chest and shoulders</h1>
+      <p>Drag either model to rotate both together. Choose a close-up to isolate the pectoral muscles or deltoid and follow their fibers around to the deep surface.</p>
+    </div>
+    <div class="study-inspection">
+      <nav class="regions" aria-label="Inspection region">
+        <button data-region="torso" aria-pressed="true">Upper torso</button>
+        <button data-region="pectoral" aria-pressed="false">Pectorals</button>
+        <button data-region="deltoid" aria-pressed="false">Deltoid</button>
+        <button data-region="posterior" aria-pressed="false">Posterior deltoid</button>
+      </nav>
+      <label class="layer-control">Show
+        <select id="tissue-depth" aria-controls="stage" disabled>
+          <option value="all">Surrounding anatomy</option>
+          <option value="focus">Selected muscles only</option>
+        </select>
+      </label>
+    </div>
+    <section class="specimens" aria-label="Synchronized model viewer">
+      <div class="pane-titles"><h2>Previous · v16</h2><h2>Revised · v17</h2></div>
+      <div id="stage" data-view="torso" tabindex="0" aria-label="Side-by-side models. Drag or use the left and right arrow keys to rotate. Use the up and down arrow keys to tilt.">
+        <img class="poster" src="./poster.webp?study=chest-shoulders-1" alt="Matched anterior views of the previous and revised upper torso. Compare the fiber paths across the chest and around each shoulder.">
+        <div class="divider"></div>
+        <p class="status" role="status">Loading both models…</p>
+        <noscript><style>.status[role="status"] { display: none; }</style><p class="status">Enable JavaScript to rotate the models.</p></noscript>
+      </div>
+      <div class="transport">
+        <button id="play" type="button" aria-pressed="false" disabled><span id="play-icon" aria-hidden="true"></span><span id="play-label">Auto-rotate</span></button>
+        <label class="angle-control"><span class="sr-only">Rotation angle</span><input id="angle" type="range" min="0" max="360" step="1" value="0" disabled></label>
+        <output id="bearing" for="angle" aria-live="off">000°</output>
+        <button id="reset" type="button" disabled>Reset view</button>
+      </div>
+    </section>
+    <p class="source-note">In the revised model, follow the fan of pectoral fibers toward the upper arm, then rotate to the side to see how fibers meet the internal tendons of the middle deltoid. Surface textures reconstruct these patterns from dissection studies by <a href="https://pubmed.ncbi.nlm.nih.gov/19291757/">Fung et al.</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6466946/">Haładaj et al.</a>, and <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3042752/">Sakoma et al.</a></p>
+    <footer><a href="../../assets/ATTRIBUTION.md">Anatomical model credits</a><span>BodyParts3D · Z-Anatomy</span></footer>
+  </main>
+  <script type="module" src="../compare.js?study=arms-1"></script>
+</body>
+</html>
