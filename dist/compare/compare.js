@@ -158,7 +158,6 @@ const legTop = new T.Plane(new T.Vector3(0, -1, 0), legRegion.upperY);
 function render() {
   if (!loaded) return;
   const { width, height } = viewport;
-  const leftWidth = Math.floor(width / 2);
   const view = views[region];
   const azimuth = T.MathUtils.degToRad(degrees);
   const target = new T.Vector3(...view.at);
@@ -180,9 +179,8 @@ function render() {
   const fitWidth = view.length
     ? Math.hypot(view.width * Math.cos(turn), view.length * Math.sin(turn))
     : view.width;
-  panels.forEach(({ scene, camera, lights, floor }, index) => {
-    const panelWidth = index ? width - leftWidth : leftWidth;
-    const aspect = panelWidth / height;
+  panels.forEach(({ scene, camera, lights, floor }) => {
+    const aspect = width / height;
     const span = Math.max(view.height, fitWidth / aspect) / magnification;
     camera.left = -span * aspect / 2;
     camera.right = -camera.left;
@@ -202,8 +200,8 @@ function render() {
     // The extremity close-ups clip away the opposite limb and trunk. Hide
     // their still-present floor shadows in those isolated views.
     floor.visible = region === 'body';
-    renderer.setViewport(index ? leftWidth : 0, 0, panelWidth, height);
-    renderer.setScissor(index ? leftWidth : 0, 0, panelWidth, height);
+    renderer.setViewport(0, 0, width, height);
+    renderer.setScissor(0, 0, width, height);
     renderer.render(scene, camera);
   });
 }
@@ -315,7 +313,7 @@ function initMuscleLayers() {
 function initHalluxLayers() {
   const layers = $('#tissue-depth');
   const highlight = $('.forefoot-layers input');
-  const marked = panels[1].scene.getObjectByName(ligamentStudy ? 'intersesamoid-ligament' : 'hallux-sesamoids');
+  const marked = panels[0].scene.getObjectByName(ligamentStudy ? 'intersesamoid-ligament' : 'hallux-sesamoids');
   const tissueColor = marked.material.color.clone();
   const pair = new Set(['hallux-sesamoids', 'intersesamoid-ligament']);
   const bones = new Set(['skeleton', 'hallux-metatarsals', 'hallux-phalanges', 'hallux-sesamoids']);
@@ -375,34 +373,23 @@ async function start() {
   renderer.shadowMap.enabled = true;
   renderer.setScissorTest(true);
   stage.append(renderer.domElement);
-  panels = [makePanel(environment), makePanel(environment)];
-  let pair;
-  if (armStudy) {
-    pair = [[revised, 'arm-study-v18.glb'], [revised, 'arm-study-v19.glb']];
-  } else if (legStudy) {
-    // Only the v18 nodes carry the new muscle material marker. The v17
-    // nodes retain their original shader, coordinate fields and tissue masks.
-    pair = [[revised, 'leg-study-v17.glb'], [revised, 'leg-study-v18.glb']];
-  } else if (chestStudy) {
-    // Upper-torso surfaces kept the v10 material through v16. The later hand
-    // and foot shader branches are inactive throughout this regional cut.
-    const reference = await import('./face/previous-materials.js');
-    pair = [[reference, 'chest-study-v16.glb'], [revised, 'chest-study-v17.glb']];
-  } else if (ligamentStudy) {
-    pair = [[revised, 'foot-study-v15.glb'], [revised, 'foot-study.glb?study=ligament-1']];
-  } else if (halluxStudy) {
-    pair = [[revised, 'foot-study-v14.glb'], [revised, 'foot-study-v15.glb']];
-  } else {
-    const reference = study
-      ? [await import('./face/previous-materials.js'), 'body-study-v10.glb']
-      : [await import('../anatomy.js?study=arms-1'), 'body-original.glb'];
-    pair = [reference, [revised, 'body-study.glb?study=arms-1']];
-  }
-  await Promise.all(pair.map(async ([anatomy, file], i) => {
-    const asset = await revised.bodyLoader().loadAsync(new URL('../assets/' + file, import.meta.url).href);
-    const extract = footStudy && !regionalFootStudy ? footStudyGeometry : undefined;
-    mountRestBody(panels[i].scene, asset, anatomy, extract);
-  }));
+  // Each page shows the latest model of its region. The earlier versions stay in assets/ for the
+  // tests that pin them, but the pages no longer load them.
+  panels = [makePanel(environment)];
+  const latest = armStudy
+    ? 'arm-study-v19.glb'
+    : legStudy
+      ? 'leg-study-v18.glb'
+      : chestStudy
+        ? 'chest-study-v17.glb'
+        : ligamentStudy
+          ? 'foot-study.glb?study=ligament-1'
+          : halluxStudy
+            ? 'foot-study-v15.glb'
+            : 'body-study.glb?study=arms-1';
+  const asset = await revised.bodyLoader().loadAsync(new URL('../assets/' + latest, import.meta.url).href);
+  const extract = footStudy && !regionalFootStudy ? footStudyGeometry : undefined;
+  mountRestBody(panels[0].scene, asset, revised, extract);
   if (ligamentStudy) {
     const { mountHalluxFlexor } = await import('./hallux-flexor.js?study=ligament-1');
     for (const panel of panels) mountHalluxFlexor(panel.scene);
@@ -412,7 +399,7 @@ async function start() {
   if (muscleStudy) initMuscleLayers();
   const layerControl = $('#show-fascia');
   if (layerControl) {
-    const updated = panels[1];
+    const updated = panels[0];
     const fascia = updated.scene.getObjectByName('plantar-aponeurosis');
     if (fascia) {
       layerControl.disabled = false;

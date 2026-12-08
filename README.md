@@ -13,7 +13,7 @@ the 3D viewer into each figure, over a still poster that stays when WebGL is una
 | `/chest/`, `/upper-back/`, … | A plate per muscle: description, its movements, form, related muscles |
 | `/movements/knee-push-up/`, … | A page per movement: the 3D player, phases, steps, muscles worked |
 | `/about/` | How it works, limits, model credits and downloads |
-| `/compare/`, `/compare/arms/`, … | Model studies: previous and revised figures side by side |
+| `/compare/`, `/compare/arms/`, … | Anatomy in 3D: the detailed model, whole body and close-ups by region |
 | `/explore/` | Forwards to `/` (the original single-screen explorer was retired) |
 
 ## Run and test
@@ -150,7 +150,14 @@ Library](https://www.nasm.org/workout-exercise-guidance).
 Google Fonts provides Big Shoulders Display and Instrument Sans, with system-font fallbacks. The site has no accounts and
 collects no personal data.
 
-## Whole-body comparison
+## Anatomy in 3D (`/compare/`)
+
+Each page under `/compare/` shows the latest detailed model of its region in one viewer. The
+notes below record how each region was developed; they mention earlier versions that were once
+shown alongside. Those files stay in `dist/assets/` because the study tests pin them, but the pages
+no longer load them.
+
+### Whole body
 
 Open `/compare/` for synchronized 360° views of the original figure and the high-detail anatomical study. Choose Whole body, Head, Shoulder, Hand or Foot and drag either figure to rotate both. The study restores all 634 named source structures and uses separate tissue materials. Its fiber directions and iris tint are illustrative.
 

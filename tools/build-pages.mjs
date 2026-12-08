@@ -71,10 +71,10 @@ export const SITE_HEADER = `<header class="site-head">
  <div class="wrap head-row">
   <a class="wordmark" href="/"><span class="mark" aria-hidden="true"></span>Muscle Atlas</a>
   <nav aria-label="Site"><ul class="nav">
-   <li><a href="/#plates">Plates</a></li>
+   <li><a href="/#plates">Muscles</a></li>
    <li><a href="/#movements">Movements</a></li>
-   <li><a href="/compare/">3D studies</a></li>
-   <li><a href="/about/">How it works</a></li>
+   <li><a href="/compare/">Anatomy in 3D</a></li>
+   <li><a href="/about/">About</a></li>
   </ul></nav>
   <div class="search" data-search hidden>
    <input type="search" placeholder="Search muscles and movements" aria-label="Search muscles and movements" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
@@ -214,7 +214,7 @@ function home() {
  </div>
  <figure class="figure">
   ${stage(figure, { label: 'Rotatable anatomical model. Tap a muscle to open its plate.' })}
-  <figcaption class="fig-foot">Tap a muscle to open its plate. <a href="/compare/">Compare the 3D models</a>.</figcaption>
+  <figcaption class="fig-foot">Tap a muscle to open its plate. Drag to turn the body. <a href="/compare/">Anatomy in 3D →</a></figcaption>
  </figure>
 </section>
 <section class="wrap section" id="plates">
@@ -294,7 +294,7 @@ function plate(m) {
  <figure class="figure">
   <div class="fig-head"><span class="label">Fig. 1 · ${esc(m.name)}</span>${viewToggle(figure.back)}</div>
   ${stage(figure, { label: `Anatomical model with the ${m.name.toLowerCase()} highlighted. Tap another muscle to open its plate.`, callouts: [m.id, ...figure.supporting].map((id) => muscleById[id]) })}
-  <figcaption class="fig-foot"><span class="key"><span class="sw sel"></span>${esc(m.name)}</span><span class="key"><span class="sw sup"></span>Supporting</span>${fiberView ? `<a href="/compare/${fiberView}">Inspect the muscle fibers in 360°</a>` : '<span class="muted">Tap any muscle to open its plate.</span>'}</figcaption>
+  <figcaption class="fig-foot"><span class="key"><span class="sw sel"></span>${esc(m.name)}</span><span class="key"><span class="sw sup"></span>Supporting</span>${fiberView ? `<a href="/compare/${fiberView}">See its fibers up close in 3D →</a>` : '<span class="muted">Tap any muscle to open its plate.</span>'}</figcaption>
  </figure>
 </section>
 <section class="wrap section" id="movements">
@@ -398,7 +398,7 @@ function about() {
  <p>The atlas covers ${muscles.length} major muscle groups, not every anatomical muscle. The movement rig is illustrative animation, not motion capture, clinical validation or personalized form assessment, and the demonstrations have not been reviewed by a movement professional. Equipment-free pulling offers limited resistance for the back and biceps. Start with a comfortable range and stop if a movement hurts.</p>
  <p>General technique reference: <a href="https://www.acefitness.org/resources/everyone/exercise-library/">ACE Exercise Library</a>.</p>
  <h2 class="d" id="credits">Model credits</h2>
- <p><a href="/compare/">Compare the original and revised figures side by side</a> in the rotating model study.</p>
+ <p>For a closer look, <a href="/compare/">Anatomy in 3D</a> lets you turn the detailed model and zoom into each region.</p>
  <p>The body is <a href="https://github.com/Charleeh/ecorche">Écorché</a>, based on BodyParts3D © The Database Center for Life Science and Z-Anatomy by Gauthier Kervyn. The model and our rig adaptation are licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
  <ul class="chips"><li><a href="/assets/ATTRIBUTION.md">Full credits and changes</a></li><li><a href="/assets/ecorche.glb">Source model (14 MB)</a></li><li><a href="/assets/body.glb">Display model (1.09 MB)</a></li><li><a href="/anatomy.js?v=atlas-refactor-1">Rig adaptation</a></li></ul>
 </section>`,

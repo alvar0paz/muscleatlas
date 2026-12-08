@@ -1,8 +1,7 @@
-/* Model studies: the hand-written comparison pages under /compare/. site.css supplies the
+/* Anatomy in 3D: the hand-written close-up pages under /compare/. site.css supplies the
    tokens, base type, header, footer, .wrap, .crumbs, .label and .pager; this file adds the
    study row and the viewer. compare.js relies on #stage (.ready, [data-view]), .poster,
-   .status, .divider, [data-region] and html.capture: ?capture renders posters showing only
-   the specimens. */
+   .status, [data-region] and html.capture: ?capture renders posters showing only the model. */
 button, input, select { font: inherit; }
 button, a, input { -webkit-tap-highlight-color: transparent; }
 
@@ -41,19 +40,15 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 
 /* Specimens */
 .specimens { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
-.pane-titles { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
-.pane-titles h2 { padding: 12px 16px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; line-height: 1.3; }
-.pane-titles h2 + h2 { border-left: 1px solid var(--line); }
 .stage-wrap { position: relative; }
 #stage {
   position: relative; cursor: grab; touch-action: pan-y; height: clamp(330px, 58svh, 680px); overflow: hidden;
-  background: radial-gradient(ellipse at 50% 40%, var(--panel), #e7e1d7) left center / 50% 100% repeat-x;
+  background: radial-gradient(ellipse at 50% 40%, var(--panel), #e7e1d7);
 }
 #stage:active { cursor: grabbing; }
 body:is([data-study="foot"], [data-study="forefoot"], [data-study="sesamoid-ligament"], [data-study="chest-shoulders"], [data-study="thighs-calves"], [data-study="arms"]) #stage { touch-action: none; }
 #stage:focus-visible { outline-offset: -4px; }
 #stage canvas { display: block; width: 100%; height: 100%; }
-.divider { pointer-events: none; position: absolute; inset: 0 auto 0 50%; width: 1px; z-index: 1; background: var(--line); }
 .poster { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 #stage:not(.ready) canvas { opacity: 0; }
 #stage.ready .poster { display: none; }
@@ -90,11 +85,13 @@ body:is([data-study="foot"], [data-study="forefoot"], [data-study="sesamoid-liga
 .capture :is(.skip, .site-head, .site-foot, .study-row, .heading, .regions, .study-inspection, .zoom-controls, .transport, .source-note, .dissection-references, .study-credits) { display: none; }
 .capture .study { max-width: none; padding: 0; }
 .capture .specimens { border: 0; border-radius: 0; }
-.capture .pane-titles { height: 58px; }
-.capture .pane-titles h2 { font-size: 21px; align-content: center; padding-inline: 30px; }
-.capture #stage { height: calc(100vh - 58px); }
+.capture #stage { height: 100vh; }
 
 @media (max-width: 580px) {
+  /* One scrolling row of region links instead of three wrapped lines. */
+  .studies { flex-wrap: nowrap; gap: 0 14px; }
+  .studies > .label { display: none; } /* the header link already says it */
+  .study-links { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
   .heading { padding-block: 20px 14px; }
   .heading p { font-size: 15px; }
   .regions button, .transport button { padding-inline: 12px; font-size: 13.5px; }
@@ -103,8 +100,7 @@ body:is([data-study="foot"], [data-study="forefoot"], [data-study="sesamoid-liga
   .transport { flex-wrap: wrap; row-gap: 4px; }
   .transport .angle-control { order: 1; flex-basis: 100%; }
   #reset { margin-left: auto; }
-  .pane-titles h2 { padding: 10px 12px; font-size: 12px; }
   [data-study="chest-shoulders"] #stage { height: clamp(205px, 62vw, 300px); }
   [data-study="chest-shoulders"] #stage[data-view="torso"] { height: clamp(148px, 44vw, 240px); }
-  .capture [data-study="chest-shoulders"] #stage[data-view] { height: calc(100vh - 58px); }
+  .capture [data-study="chest-shoulders"] #stage[data-view] { height: 100vh; }
 }
