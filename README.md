@@ -1,17 +1,11 @@
 # Muscle Atlas
 
-An atlas of 16 muscle groups and 22 bodyweight movements, built around an interactive 3D anatomical model (a sturdy chair for the biceps variations). Each muscle has a plate and each movement has its own page with a 3D demonstration. The original single-screen explorer remains at `/explore/`.
-
-## Preview and checks
-
-Run `python3 -m http.server 4173 --directory dist`, then open http://localhost:4173.
-
-Run `npm test` for the model, kinematics, contact, transition and coaching checks (`tests/model.test.mjs`) and the page checks (`tests/pages.test.mjs`). The host publishes `dist/` as it is, so generated files are committed:
-
-- `npm run build:pages` writes the pages from `dist/data.js`. Run it after changing the data or `tools/build-pages.mjs`. The page test fails when the committed pages are out of date.
-- `npm run build:images` renders the figure posters and share cards in headless Chrome (`tools/capture-images.mjs`). Run it after changing the model, the rig or the poses.
-
-## Site
+A static atlas of 16 muscle groups and 22 bodyweight movements, built around an interactive 3D
+anatomical model. Each muscle has a plate and each movement has a page with a 3D demonstration.
+Pages are plain HTML with all their text, so they read without JavaScript; `dist/site.js` mounts
+the 3D viewer into each figure, over a still poster that stays when WebGL is unavailable. The
+original single-screen explorer is kept at `/explore/`. Hosting publishes `dist/` as committed
+(`.openai/hosting.json`) at https://muscleatlas.tnkoo.com, so generated files are committed too.
 
 | Address | Page |
 | --- | --- |
@@ -21,73 +15,137 @@ Run `npm test` for the model, kinematics, contact, transition and coaching check
 | `/about/` | How it works, limits, model credits and downloads |
 | `/explore/` | The original single-screen explorer |
 
-Pages are plain HTML with all their text, so they read without JavaScript. `dist/site.js` mounts the 3D viewer into each figure: on plates the body turns, tapping a muscle opens its plate, and leader lines name the highlighted muscles; on movement pages it is the player. Each figure shows a still poster until the model loads, and keeps it if WebGL is unavailable. The look ("Specimen": bone ground, warm ink, muscle red, Big Shoulders Display and Instrument Sans) is in `dist/site.css` and is independent of other sites.
+## Run and test
 
-## Anatomy
+- `npm start` serves `dist/` at http://localhost:4173 (Python 3).
+- `npm test` runs `npm run check` (`node --check` on every hand-written module, including the
+  inline module of `tools/capture.html`), then the `node:test` suites in `tests/`. Node 20 or
+  later; no `npm install` needed. Run one suite with `node --test tests/motion.test.mjs`.
+- `npm run check:body` bakes the display model in memory and fails unless it is byte-identical
+  to the committed `dist/assets/body.glb` (about 8 s; needs `npm install`). It is not part of
+  `npm test`; run it after touching the bake contract in `dist/anatomy.js` or
+  `tools/build-body.mjs`.
 
-The app shows the licensed Écorché anatomical model, derived from BodyParts3D and Z-Anatomy. Muscles are grouped into 16 tappable exercise regions; selected and supporting regions receive distinct highlights. An anterior connective-tissue cutaway exposes the rectus abdominis.
+| Suite | Covers |
+| --- | --- |
+| `tests/data.test.mjs` | References in `data.js`, slugs, regions, one movement per motion, joints and cameras |
+| `tests/catalog.test.mjs` | Plate numbers, each muscle's movements and partners, main muscles, search |
+| `tests/motion.test.mjs` | Fixed segment lengths, planted contacts, side switches, what `MOTIONS` states |
+| `tests/body.test.mjs` | `body.glb` budgets, skin weights, posing, picking, highlights, the rig contract |
+| `tests/viewer.test.mjs` | `viewer.js` and its imports load; playback speeds |
+| `tests/pages.test.mjs` | Pages up to date, links and fragments, leftovers, image sizes, explorer preloads |
 
-The display model, `dist/assets/body.glb` (about 1.09 MB, 132k triangles), is baked offline from the unchanged source `dist/assets/ecorche.glb` (14 MB, 1M triangles) by `tools/build-body.mjs`. The bake simplifies each structure, assigns blended skinning weights, merges structures into 18 draw groups, adds low-poly picking proxies, and compresses the result with meshopt. The skull, face, eyes and teeth, and the bones of the hands and feet, are replaced by smooth shells, with facial contours preserved on the head, and the muscles use muted anatomical red with ivory connective tissue. At runtime `dist/anatomy.js` only binds the baked meshes to the exercise skeleton.
+The download and render budgets of the display model are the assertions in
+`tests/body.test.mjs`.
 
-To rebuild the display model after changing the rig rules in `dist/anatomy.js`, run `npm install`, then `npm run build:body`. The build tools are development dependencies only; the site stays static.
+## Layout
 
-The original GLB, full source credits, license and modification notice are included in `dist/assets`. The model and rig adaptation are CC BY-SA 4.0. Credits and downloads are accessible from How it works.
+| Path | Owner |
+| --- | --- |
+| `dist/*.js` (not `vendor/`), `dist/site.css`, `dist/styles.css`, `dist/explore/index.html`, favicons | Hand-written source |
+| `dist/index.html`, `dist/404.html`, `dist/about/`, the 16 plate folders, `dist/movements/`, `dist/sitemap.xml`, `dist/robots.txt` | Generated by `npm run build:pages` (`tools/build-pages.mjs`); never edit by hand |
+| `dist/images/` (posters and share cards) | Rendered by `npm run build:images` (`tools/capture-images.mjs`, `tools/capture.html`) |
+| `dist/assets/body.glb` | Baked by `npm run build:body` (`tools/build-body.mjs`) |
+| `dist/assets/ecorche.glb`, `ATTRIBUTION.md`, `LICENSE.md`, `LICENSES/` | Source model, licences and adaptation credits |
+| `dist/vendor/` | Third-party: three.js r169 (minified build, GLTFLoader, BufferGeometryUtils, meshopt decoder), MIT |
+| `tools/`, `tests/` | Build tools and tests; not published |
 
-This is an adult male anatomy teaching model. The added animation rig is illustrative, not motion capture, clinical validation, or personalized form assessment.
+## Modules
 
-## Movement study
+- `dist/data.js`: the content only. Regions, phases, muscles (their order is the plate order)
+  and movements (their key order is the listing order).
+- `dist/catalog.js`: lookups derived from the data for the browser and Node: plate numbers,
+  each muscle's movements and partners, a movement's main muscle, region ranges, search.
+- `dist/motion.js`: the animation skeleton, the facts about each motion (`MOTIONS`), the
+  repetition clock and `pose()`, which solves every frame with fixed-length two-bone inverse
+  kinematics.
+- `dist/anatomy.js`: the rig, in two sections. The bake contract (rest skeleton, bone order,
+  the rules that file each source structure under a muscle group and a body part, skin weights)
+  is what `tools/build-body.mjs` bakes into `body.glb`. The runtime loads `body.glb`, binds it,
+  stretches each bone to the animation skeleton, and shades, picks and highlights the tissue.
+- `dist/viewer.js`: the 3D stage: renderer, scenery, camera framing, joint guides, label
+  anchors, orbit input, playback clock and the API the pages use.
+- `dist/site.js`, `dist/site.css`: the generated pages' viewer mounting, player controls,
+  leader lines and look.
+- `dist/app.js`, `dist/styles.css`, `dist/explore/index.html`: the explorer at `/explore/`.
+- `tools/site-model.mjs`: the site origin, page and image addresses, and what each page's
+  figure shows; shared by the page build and the image capture.
+- `tools/build-pages.mjs`: the page templates. It writes new files and overwrites only files it
+  generated, so it cannot replace a hand-written page.
+- `tools/capture-images.mjs`, `tools/capture.html`: posters and share cards in headless Chrome.
+- `tools/build-body.mjs`: the bake. `tools/check.mjs`: the syntax check.
 
-- The whole app is one screen with no page scrolling: muscle keys on top, the 3D body in the middle, controls below.
-- Select a muscle with the keys, by tapping the body, or by searching muscles and movements from the console (press / to focus it).
-- Info opens the muscle's entry (Muscle, Movement, Form) over the screen; ‹ › on the console switch movements.
-- Turn the view with the arrow pad (its centre button resets it), drag the model, or flip between Front and Back.
-- Choose a relevant exercise in the movement menu.
-- Play or pause; scrub; switch between 1×, 0.5×, and 0.25× speed.
-- Jump directly to Setup, Move, Hold, or Return. Selecting a phase pauses playback.
-- Switch between Side, Front, and 3/4 views, or drag the model freely.
-- Turn joint and spine guides on or off. Angle readouts describe the illustrated pose; they are not target angles for the user.
-- Follow phase-specific cues and common mistakes alongside the animation.
-- Calf, shin, wrist, and curl demonstrations use closer framing.
-- Planks illustrate a supported isometric hold. Hold timing is shortened for demonstration.
-- Reduced-motion preferences start the player paused.
+## What to regenerate
 
-Joint trajectories use analytic two-bone inverse kinematics to retain arm and leg lengths. There are checks for planted feet, grounded plank supports, continuous arm-switch transitions, and 4,422 sampled poses. This is illustrative animation, not motion capture or personalized form assessment. Ranges are conservative; demonstrations have not been reviewed by a movement professional.
+| After changing | Run |
+| --- | --- |
+| `dist/data.js` | `npm run build:pages`, then `npm run build:images` |
+| `tools/build-pages.mjs` or `tools/site-model.mjs` | `npm run build:pages` |
+| The bake contract in `dist/anatomy.js`, or `tools/build-body.mjs` | `npm run build:body` (after `npm install`), then `npm run build:images` |
+| `dist/viewer.js`, the runtime of `dist/anatomy.js`, `dist/motion.js`, `tools/capture.html` or `body.glb` | `npm run build:images` |
 
-General technique references: [ACE Exercise Library](https://www.acefitness.org/resources/everyone/exercise-library/) and [NASM Exercise Library](https://www.nasm.org/workout-exercise-guidance).
+`npm test` fails when the pages are stale; `npm run check:body` tells whether `body.glb` is.
+Nothing detects stale images, so follow the table. The image render needs Google Chrome (or
+Chromium) and network access for the web fonts. On one machine and one Chrome it is
+deterministic, so for a refactor that should not change what users see, this is the pixel check:
 
-## Files
+```sh
+npm run build:images && git diff --exit-code dist/images
+```
 
-- `dist/anatomy.js`: baked model loading, rig rules, picking, tissue shading and highlighting, rig transforms.
-- `tools/build-body.mjs`: bakes `dist/assets/body.glb` from the source model.
-- `dist/motion.js`: trajectories, timing, fixed-length inverse kinematics, joint angles.
-- `dist/data.js`: exercise choices, muscle metadata, phase cues, common mistakes.
-- `dist/viewer.js`: the 3D stage: renderer, lights, body, camera, picking, demo playback, joint guides, label anchors and snapshots.
-- `dist/app.js`: the `/explore/` screen's interface, driving the viewer.
-- `dist/site.js`, `dist/site.css`: the generated pages' viewer mounting and look.
-- `tools/build-pages.mjs`: generates the pages, sitemap and robots file.
-- `tools/capture-images.mjs`, `tools/capture.html`: render `dist/images/`.
+## Display model and licensing
 
-Three.js 0.169.0 (minified build, GLTF loader and meshopt decoder) is vendored under `dist/vendor` (MIT license). Google Fonts provides Big Shoulders Display and Instrument Sans for the site, and DM Sans and Manrope for the explorer, with system-font fallbacks. No accounts or personal data are collected by the application; hosting is public at https://muscleatlas.tnkoo.com.
+The model is the Écorché anatomical model, derived from BodyParts3D and Z-Anatomy. The display
+model, `dist/assets/body.glb` (about 1.09 MB), is baked offline from the unchanged 14 MB source
+`dist/assets/ecorche.glb` (about 1M triangles). The bake simplifies each structure, keeping finer
+geometry on the large surface muscles; assigns blended skin weights; merges the structures into a
+few draw groups, 16 of them the selectable muscle groups; adds low-poly picking proxies; and
+compresses the result with meshopt. The skull, face, eyes and teeth, and the bones of the hands
+and feet, are replaced by smooth shells, with the facial contours kept on the head. An anterior
+cutaway of the abdominal connective tissue exposes the rectus abdominis.
 
-New movements: crunch, lying leg raise, seated Russian twist, pistol squat, split squat, and forward lunge. Reverse and side lunges remain available. Pistol and split squat demos show one side; users switch sides after a set.
+At runtime the tissue is shaded procedurally: muted red muscle, ivory tendons, baked occlusion
+and fine fibre patterns. On the chest, shoulders, upper arms, forearms, thighs and calves,
+reference-guided fibre charts control the direction and shading of individual muscle regions.
+These patterns illustrate anatomy and are not subject-specific fascicle measurements. Highlights mark the selected muscle and the supporting ones. Mobile performance
+has not been benchmarked on physical devices.
 
-## Biceps alternatives
+`dist/anatomy.js` is the rig adaptation of the model, CC BY-SA 4.0 like the model and
+`body.glb`; the About page links it. The source GLB, full credits, licence and modification
+notice are in `dist/assets`; `dist/assets/ATTRIBUTION.md` records the original attribution,
+our adaptations and their anatomical references. three.js in `dist/vendor` is MIT.
 
-The former opposite-hand self-resisted curl is replaced by a seated leg-weight curl and a short isometric hold. Both use a sturdy chair and the weight of the relaxed same-side leg; neither needs weights, bands, or an improvised hanging support. The demo repeats one side for a set instead of interpolating the arms across the body. The palm tracks the underside of the thigh, the other foot stays planted, and a lightweight chair is drawn only for these movements. These are limited-load alternatives, not a claim of equivalence to loaded curls or chin-ups.
+This is an adult male anatomy teaching model. The animation rig is illustrative, not motion
+capture, clinical validation, or personalised form assessment.
 
-Exercise rationale: [ATHLEAN-X's demonstration of leg-weight biceps work](https://www.youtube.com/watch?v=kzohU7hbN9I) and [ACE on biceps function and loading](https://www.acefitness.org/resources/pros/expert-articles/9033/building-better-biceps-evidence-based-exercises-for-strength-and-function/). The seated version and hold are adaptations, not a validated training protocol. The model is illustrative.
+## Movements and their limits
 
-## Lightweight contour refinement
+Each movement has four phases (Setup, Move, Hold, Return), a cue for each, and a common mistake
+to avoid.
+Planks are supported isometric holds, with the hold shortened for the demonstration. Lunges
+(forward, reverse, side) alternate legs every repetition; the pistol and split squat
+demonstrations show one side, and users switch sides after a set. Joint-angle readouts describe
+the illustrated pose; they are not target angles. Ranges are conservative, and the
+demonstrations have not been reviewed by a movement professional.
 
-The head uses regional smoothing to retain the brow, nose, cheek and jaw contours while keeping the cranium smooth. Error-bounded simplification replaces its uniform dense sampling. The recovered triangle budget retains finer geometry on the deltoids, pectoralis major, biceps brachii, rectus femoris, vastus lateralis, gastrocnemius and gluteus maximus. Other structures keep the previous simplification tolerance. No textures, runtime subdivisions, extra render groups, or external assets are added.
+The biceps movements are a seated leg-weight curl and a short isometric hold. Both use a sturdy
+chair and the weight of the relaxed same-side leg, so they need no weights, bands or improvised
+hanging support. The demonstration repeats one side for a set, the palm tracks the underside of
+the thigh, the other foot stays planted, and the chair is drawn only for these two movements.
+They are limited-load alternatives, not a claim of equivalence to loaded curls or chin-ups, and
+not a validated training protocol. Rationale: [ATHLEAN-X's demonstration of leg-weight biceps
+work](https://www.youtube.com/watch?v=kzohU7hbN9I) and [ACE on biceps function and
+loading](https://www.acefitness.org/resources/pros/expert-articles/9033/building-better-biceps-evidence-based-exercises-for-strength-and-function/).
 
-Measured display asset: **1,191,436 bytes / 126,143 render triangles**, versus **1,209,672 bytes / 130,409 triangles** before refinement. Both use 18 render groups and 16 selectable muscle regions. This improves surface fidelity to the existing source; it does not change the anatomical coverage or validate the exercise rig.
+General technique references: [ACE Exercise
+Library](https://www.acefitness.org/resources/everyone/exercise-library/) and [NASM Exercise
+Library](https://www.nasm.org/workout-exercise-guidance).
 
-## Muscle surface refinement
+## Fonts and privacy
 
-The runtime material uses muted red muscle bellies, ivory tendons, deeper baked-occlusion contrast, and fine procedural fibers. Broad fans on the chest and shoulders, diagonal flank/back patterns, and lengthwise limb detail are illustrative regional patterns, not measured fascicle maps. The pattern is anchored in dequantized rest coordinates so it follows the exercise rig, and it fades when smaller than a screen pixel. Shallow surface-normal relief adds detail without textures, new vertices, or draw calls. The faceless head and hand/foot shells are unchanged.
-
-The display GLB remains **1,191,436 bytes / 126,143 render triangles**. The material adds a small amount of fragment-shader work; mobile performance has not been benchmarked on physical devices.
+Google Fonts provides Big Shoulders Display and Instrument Sans for the site, and DM Sans,
+Manrope and DM Mono for the explorer, with system-font fallbacks. The site has no accounts and
+collects no personal data.
 
 ## Whole-body comparison
 
